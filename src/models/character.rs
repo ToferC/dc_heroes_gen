@@ -20,6 +20,30 @@ use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostShee
 use crate::rules::gadget::GadgetDesign;
 use crate::schema::{characters, gadgets, traits};
 
+/// Largest APs accepted for any Attribute, Power, Skill or Wealth.
+pub const MAX_APS: i32 = 100;
+/// Largest Hero Point budget or trait value accepted.
+pub const MAX_HERO_POINTS: i32 = 100_000;
+const MAX_NAME: usize = 128;
+const MAX_TEXT: usize = 10_000;
+const MAX_LIST: usize = 20;
+
+/// A 400 error with `message` unless `ok`.
+fn check(ok: bool, message: impl Into<String>) -> Result<(), CustomError> {
+    match ok {
+        true => Ok(()),
+        false => Err(CustomError::new(400, message.into())),
+    }
+}
+
+fn check_len(label: &str, text: &str, max: usize) -> Result<(), CustomError> {
+    check(text.chars().count() <= max, format!("{label} is limited to {max} characters"))
+}
+
+fn check_range(label: &str, value: i32, max: i32) -> Result<(), CustomError> {
+    check((0..=max).contains(&value), format!("{label} must be between 0 and {max}"))
+}
+
 /// The nine Attributes as stored (APs).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
 #[diesel(table_name = characters)]
@@ -75,6 +99,23 @@ pub struct CharacterData {
 }
 
 impl CharacterData {
+    pub fn validate(&self) -> Result<(), CustomError> {
+        check(!self.name.trim().is_empty(), "A character needs a name")?;
+        for (label, text) in [("Name", &self.name), ("Alter ego", &self.alter_ego), ("Motivation", &self.motivation)] {
+            check_len(label, text, MAX_NAME)?;
+        }
+        for (label, text) in [("Background", &self.background), ("Description", &self.description), ("Personality", &self.personality)] {
+            check_len(label, text, MAX_TEXT)?;
+        }
+        check_range("Budget", self.budget, MAX_HERO_POINTS)?;
+        check_range("Wealth", self.wealth, MAX_APS)?;
+        let a = &self.attributes;
+        for aps in [a.dexterity, a.strength, a.body, a.intelligence, a.will, a.mind, a.influence, a.aura, a.spirit] {
+            check_range("Attributes", aps, MAX_APS)?;
+        }
+        Ok(())
+    }
+
     pub fn new(name: &str) -> Self {
         CharacterData {
             name: name.trim().to_owned(),
@@ -114,6 +155,7 @@ pub struct Character {
 
 impl Character {
     pub fn create(owner_id: Uuid, data: &CharacterData) -> Result<Self, CustomError> {
+        data.validate()?;
         let mut conn = connection()?;
         let slug = Self::unique_slug(&mut conn, &data.name)?;
         Ok(diesel::insert_into(characters::table)
@@ -157,6 +199,26 @@ impl Character {
             .load(&mut conn)?)
     }
 
+    /// Characters `viewer` may see (public ones and their own) whose name, alter ego or any
+    /// trait name contains `text`.
+    pub fn search(text: &str, viewer: Option<Uuid>) -> Result<Vec<Self>, CustomError> {
+        let mut conn = connection()?;
+        let escaped = text.trim().replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+        let pattern = format!("%{escaped}%");
+        let with_trait = traits::table.filter(traits::name.ilike(&pattern)).select(traits::character_id);
+        Ok(characters::table
+            .filter(characters::public.eq(true).or(characters::owner_id.nullable().eq(viewer)))
+            .filter(
+                characters::name.ilike(&pattern)
+                    .or(characters::alter_ego.ilike(&pattern))
+                    .or(characters::id.eq_any(with_trait)),
+            )
+            .order(characters::name.asc())
+            .limit(100)
+            .select(Character::as_select())
+            .load(&mut conn)?)
+    }
+
     pub fn public() -> Result<Vec<Self>, CustomError> {
         let mut conn = connection()?;
         Ok(characters::table
@@ -167,6 +229,7 @@ impl Character {
     }
 
     pub fn update(id: Uuid, data: &CharacterData) -> Result<Self, CustomError> {
+        data.validate()?;
         let mut conn = connection()?;
         Ok(diesel::update(characters::table.find(id))
             .set((data, characters::updated_at.eq(diesel::dsl::now)))
@@ -229,6 +292,21 @@ pub struct TraitData {
 }
 
 impl TraitData {
+    pub fn validate(&self) -> Result<(), CustomError> {
+        check_range("APs", self.aps, MAX_APS)?;
+        if let Some(value) = self.value {
+            check_range("Value", value, MAX_HERO_POINTS)?;
+        }
+        check_len("Level", self.level.as_deref().unwrap_or_default(), MAX_NAME)?;
+        check_len("Notes", &self.notes, MAX_TEXT)?;
+        check(self.subskills.len() <= MAX_LIST, "Too many subskills")?;
+        check(self.modifiers.0.len() <= MAX_LIST, "Too many bonuses and limitations")?;
+        for name in self.subskills.iter().chain(self.modifiers.0.iter().map(|m| &m.name)) {
+            check_len("Names", name, MAX_NAME)?;
+        }
+        Ok(())
+    }
+
     pub fn new(kind: TraitKind, name: &str) -> Self {
         TraitData {
             kind,
@@ -303,6 +381,7 @@ impl Trait {
     }
 
     pub fn create(character_id: Uuid, data: &TraitData) -> Result<Self, CustomError> {
+        data.validate()?;
         let mut conn = connection()?;
         Ok(diesel::insert_into(traits::table)
             .values((traits::character_id.eq(character_id), data))
@@ -316,6 +395,7 @@ impl Trait {
     }
 
     pub fn update(id: Uuid, data: &TraitData) -> Result<Self, CustomError> {
+        data.validate()?;
         let mut conn = connection()?;
         Ok(diesel::update(traits::table.find(id))
             .set((data, traits::updated_at.eq(diesel::dsl::now)))
@@ -399,6 +479,34 @@ impl CharacterSheet {
             .zip(traits.into_iter().zip(gadgets))
             .map(|(character, (traits, gadgets))| CharacterSheet { character, traits, gadgets })
             .collect())
+    }
+
+    /// Copies this character, its traits and gadgets to `owner_id` as a new private
+    /// character, in one transaction.
+    pub fn clone_for(&self, owner_id: Uuid) -> Result<Character, CustomError> {
+        let mut data = self.character.data.clone();
+        let copy_suffix = " (copy)";
+        data.name = data.name.chars().take(MAX_NAME - copy_suffix.len()).collect::<String>() + copy_suffix;
+        data.public = false;
+        data.validate()?;
+
+        let mut conn = connection()?;
+        conn.transaction(|conn| {
+            let slug = Character::unique_slug(conn, &data.name)?;
+            let copy: Character = diesel::insert_into(characters::table)
+                .values((characters::owner_id.eq(owner_id), characters::slug.eq(slug), &data))
+                .returning(Character::as_returning())
+                .get_result(conn)?;
+            let traits: Vec<_> = self.traits.iter()
+                .map(|t| (traits::character_id.eq(copy.id), &t.data))
+                .collect();
+            diesel::insert_into(traits::table).values(traits).execute(conn)?;
+            let gadgets: Vec<_> = self.gadgets.iter()
+                .map(|g| (gadgets::character_id.eq(copy.id), gadgets::design.eq(&g.design)))
+                .collect();
+            diesel::insert_into(gadgets::table).values(gadgets).execute(conn)?;
+            Ok(copy)
+        })
     }
 
     pub fn build(&self) -> Build {

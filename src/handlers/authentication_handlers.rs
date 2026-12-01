@@ -77,7 +77,6 @@ pub async fn login_form_input(
     match user {
         Ok(u) => {
             let user = u;
-            println!("{:?}", &form);
         
             if verify(&user, &form.password.trim().to_string()) {
                 println!("Verified");
@@ -144,7 +143,6 @@ pub async fn register_form_input(
 
     let lang = path.into_inner();
 
-    println!("Handling Post Request: {:?}", req);
 
     // validate form has data or re-load form
     if form.email.is_empty() || form.password.is_empty() || form.user_name.is_empty() {
@@ -326,13 +324,12 @@ pub async fn resend_email_verification(
 pub async fn verify_code(
     path: web::Path<String>,
     _data: web::Data<AppData>,
-    req: HttpRequest, 
+    _req: HttpRequest,
     form: web::Form<VerifyForm>,
     id: Option<Identity>,
 ) -> impl Responder {
 
     let lang = path.into_inner();
-    println!("Handling Post Request: {:?}", req);
 
     // Get session data and add to context
     let (session_user, _role, _id) = extract_identity_data(id);
@@ -373,7 +370,6 @@ pub async fn logout(
 
     let lang = path.into_inner();
 
-    println!("Handling Post Request: {:?}", req);
 
     let session = req.get_session();
 
@@ -412,7 +408,6 @@ pub async fn request_password_reset_post(
 
     let lang = path.into_inner();
 
-    println!("Handling Post Request: {:?}", req);
 
     // Get session data and add to context
     let (_session_user, _role, id) = extract_identity_data(id);

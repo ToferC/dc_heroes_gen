@@ -29,7 +29,7 @@
         {% if t.kind == "Power" or t.kind == "Skill" %}
         <div class="col-auto">
             <label class="form-label small mb-0" for="aps-{{ t.id }}">{{ fluent(key="aps", lang=lang) }}</label>
-            <input id="aps-{{ t.id }}" type="number" min="0" name="aps" value="{{ tv.aps }}"
+            <input id="aps-{{ t.id }}" type="number" min="0" max="100" name="aps" value="{{ tv.aps }}"
                    class="form-control form-control-sm" style="width: 6rem"{% if t.linked %} readonly{% endif %}>
         </div>
         {% if tv.info and tv.info.link %}
@@ -54,14 +54,14 @@
         {% if tv.info and tv.info.variable %}
         <div class="col-auto">
             <label class="form-label small mb-0" for="value-{{ t.id }}">{{ fluent(key="hero-points", lang=lang) }}</label>
-            <input id="value-{{ t.id }}" type="number" min="0" name="value" value="{{ t.value | default(value="") }}"
+            <input id="value-{{ t.id }}" type="number" min="0" max="100000" name="value" value="{{ t.value | default(value="") }}"
                    class="form-control form-control-sm" style="width: 6rem">
         </div>
         {% endif %}
         {% endif %}
         <div class="col">
             <label class="form-label small mb-0" for="notes-{{ t.id }}">{{ fluent(key="notes", lang=lang) }}</label>
-            <input id="notes-{{ t.id }}" name="notes" value="{{ t.notes }}" class="form-control form-control-sm">
+            <input id="notes-{{ t.id }}" name="notes" value="{{ t.notes }}" maxlength="10000" class="form-control form-control-sm">
         </div>
     </div>
 

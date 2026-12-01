@@ -25,7 +25,7 @@ developed-by = Developed by ToferC 2026
 
 ## Index
 view = View
-search-results-for = Search Results for
+search-results-for = Résultats de recherche pour
 
 ## Login Page
 email-address = Email address
@@ -88,7 +88,7 @@ reset-password = Reset Password
 your-managed-communities = Your managed communities
 community = Community
 community-colon = Community:
-private = Private
+private = Privé
 open = Open
 created = Created:
 data-use = Data Use:
@@ -242,3 +242,9 @@ speed = Vitesse
 units-toggle = Basculer entre unités métriques et impériales
 metric = Métrique
 imperial = Impérial
+clone = Cloner
+log-in-to-clone = Connectez-vous pour cloner
+actions = Actions
+search-characters = Chercher des personnages
+search-characters-help = Nom, alter ego, pouvoir, compétence ou avantage…
+no-results = Aucun personnage correspondant.

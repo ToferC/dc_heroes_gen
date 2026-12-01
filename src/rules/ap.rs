@@ -24,19 +24,22 @@ const MULTIPLIER: [u32; 41] = [
 
 /// Hero Point cost of `aps` APs at `factor_cost` (at least 1).
 pub fn ap_cost(factor_cost: u32, aps: u32) -> u32 {
-    if factor_cost > 10 {
-        return chart_cost(10, aps) + ap_cost(factor_cost - 10, aps);
-    }
-    chart_cost(factor_cost, aps)
+    let tens = u64::from(factor_cost / 10).saturating_mul(chart_cost(10, aps));
+    let rest = match factor_cost % 10 {
+        0 => 0,
+        fc => chart_cost(fc, aps),
+    };
+    u32::try_from(tens.saturating_add(rest)).unwrap_or(u32::MAX)
 }
 
-/// Hero Point cost from the printed chart (Factor Cost 1–10).
-fn chart_cost(factor_cost: u32, aps: u32) -> u32 {
+/// Hero Point cost from the printed chart (Factor Cost 1–10), without overflow.
+fn chart_cost(factor_cost: u32, aps: u32) -> u64 {
+    let (fc, aps) = (u64::from(factor_cost), u64::from(aps));
     let cost = match aps {
         0 => 0,
-        1 => factor_cost.div_ceil(2),
-        2..=40 => factor_cost * MULTIPLIER[aps as usize],
-        _ => factor_cost * (MULTIPLIER[40] + 50 * (aps - 40)),
+        1 => fc.div_ceil(2),
+        2..=40 => fc * u64::from(MULTIPLIER[aps as usize]),
+        _ => fc * (u64::from(MULTIPLIER[40]) + 50 * (aps - 40)),
     };
     cost.max(aps)
 }
@@ -77,6 +80,12 @@ mod tests {
     fn splits_factor_costs_over_10() {
         assert_eq!(ap_cost(15, 8), ap_cost(10, 8) + ap_cost(5, 8));
         assert_eq!(ap_cost(23, 4), ap_cost(10, 4) * 2 + ap_cost(3, 4));
+    }
+
+    #[test]
+    fn extreme_inputs_saturate_instead_of_overflowing() {
+        assert_eq!(ap_cost(u32::MAX, u32::MAX), u32::MAX);
+        assert_eq!(ap_cost(2_000_000_000, 3), 4_000_000_000); // 200,000,000 × FC 10 (20 HP)
     }
 
     #[test]

@@ -802,6 +802,7 @@ name = "dc_heroes_gen"
 version = "0.1.0"
 dependencies = [
  "Inflector",
+ "actix-http",
  "actix-identity",
  "actix-service",
  "actix-session",

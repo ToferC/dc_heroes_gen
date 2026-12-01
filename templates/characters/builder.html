@@ -48,7 +48,7 @@
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="form-label" for="budget-input">{{ fluent(key="base-budget", lang=lang) }}</label>
-                        <input class="form-control" id="budget-input" type="number" min="0" name="budget" value="{{ character.budget }}" placeholder="{{ default_budget }}">
+                        <input class="form-control" id="budget-input" type="number" min="0" max="100000" name="budget" value="{{ character.budget }}" placeholder="{{ default_budget }}">
                     </div>
                     <div class="col-6 col-md-3 d-flex align-items-end">
                         <div class="form-check form-switch mb-2">
@@ -60,7 +60,7 @@
                     {% for field in ["background", "description", "personality"] %}
                     <div class="col-12">
                         <label class="form-label" for="{{ field }}">{{ fluent(key=field, lang=lang) }}</label>
-                        <textarea class="form-control" id="{{ field }}" name="{{ field }}" rows="3">{{ character[field] }}</textarea>
+                        <textarea class="form-control" id="{{ field }}" name="{{ field }}" rows="3" maxlength="10000">{{ character[field] }}</textarea>
                     </div>
                     {% endfor %}
                 </div>
@@ -72,7 +72,7 @@
                     <div class="col-6 col-md-4 col-lg-3">
                         <label class="form-label" for="{{ f.field }}">{% if f.field == "wealth" %}{{ fluent(key="wealth", lang=lang) }}{% else %}{{ f.label }}{% endif %}
                             <span class="small text-body-secondary">{{ fluent(key="fc", lang=lang) }} {{ f.fc }}</span></label>
-                        <input class="form-control" id="{{ f.field }}" type="number" min="0" name="{{ f.field }}" value="{{ f.aps }}"
+                        <input class="form-control" id="{{ f.field }}" type="number" min="0" max="100" name="{{ f.field }}" value="{{ f.aps }}"
                                aria-describedby="hint-{{ f.field }}">
                         {% include "characters/_stat_hint.html" %}
                     </div>

@@ -8,17 +8,11 @@ use actix_web::error::InternalError;
 use actix_web::http::header::LOCATION;
 use actix_web::{Error, FromRequest, HttpRequest, HttpResponse};
 
-use crate::models::{User, UserRole};
+use crate::models::User;
 
 /// The signed-in user. Requests without one are sent to the log in page
 /// (via `HX-Redirect` for htmx requests).
 pub struct CurrentUser(pub User);
-
-impl CurrentUser {
-    pub fn is_admin(&self) -> bool {
-        self.0.role == UserRole::Admin
-    }
-}
 
 impl FromRequest for CurrentUser {
     type Error = Error;

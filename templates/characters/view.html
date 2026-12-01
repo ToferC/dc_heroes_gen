@@ -10,6 +10,13 @@
         {% if can_edit %}
         <a class="btn btn-sm btn-primary" href="/{{ lang }}/character/{{ character.slug }}/edit">{{ fluent(key="edit", lang=lang) }}</a>
         {% endif %}
+        {% if signed_in %}
+        <form method="post" action="/{{ lang }}/character/{{ character.slug }}/clone">
+            <button class="btn btn-sm btn-outline-secondary">{{ fluent(key="clone", lang=lang) }}</button>
+        </form>
+        {% else %}
+        <a class="btn btn-sm btn-outline-secondary" href="/{{ lang }}/log_in">{{ fluent(key="log-in-to-clone", lang=lang) }}</a>
+        {% endif %}
     </div>
 
     {% include "characters/_budget.html" %}

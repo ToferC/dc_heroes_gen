@@ -43,11 +43,29 @@ fn not_authorized() -> CustomError {
     CustomError::new(406, "Not authorized".to_owned())
 }
 
-/// The character, if `user` may edit it.
+fn not_found() -> CustomError {
+    CustomError::new(404, "Record not found".to_owned())
+}
+
+fn is_owner(user: Option<&CurrentUser>, character: &Character) -> bool {
+    user.is_some_and(|u| u.0.id == character.owner_id)
+}
+
+/// The character, if `user` created it: only creators may edit.
 fn owned(user: &CurrentUser, character: Character) -> Result<Character, CustomError> {
-    match character.owner_id == user.0.id || user.is_admin() {
+    match is_owner(Some(user), &character) {
         true => Ok(character),
         false => Err(not_authorized()),
+    }
+}
+
+/// The sheet, if `user` may view it: public characters are open to all, private ones
+/// only to their creator (others get "not found", not revealing they exist).
+fn visible_sheet(user: Option<&CurrentUser>, slug: &str) -> Result<CharacterSheet, CustomError> {
+    let sheet = CharacterSheet::load(slug)?;
+    match sheet.character.data.public || is_owner(user, &sheet.character) {
+        true => Ok(sheet),
+        false => Err(not_found()),
     }
 }
 
@@ -224,10 +242,18 @@ fn insert_sheet(ctx: &mut Context, sheet: &CharacterSheet, lists_oob: bool, unit
 struct CharacterSummary<'a> {
     character: &'a Character,
     cost: CostSheet,
+    can_edit: bool,
 }
 
-fn summaries(sheets: &[CharacterSheet]) -> Vec<CharacterSummary<'_>> {
-    sheets.iter().map(|s| CharacterSummary { character: &s.character, cost: s.cost() }).collect()
+fn summaries<'a>(sheets: &'a [CharacterSheet], user: Option<&CurrentUser>) -> Vec<CharacterSummary<'a>> {
+    sheets.iter()
+        .map(|s| CharacterSummary { character: &s.character, cost: s.cost(), can_edit: is_owner(user, &s.character) })
+        .collect()
+}
+
+#[derive(Deserialize)]
+pub struct SearchQuery {
+    q: Option<String>,
 }
 
 #[get("/{lang}/characters")]
@@ -236,18 +262,27 @@ pub async fn characters_index(
     path: web::Path<String>,
     id: Option<Identity>,
     user: Option<CurrentUser>,
+    query: web::Query<SearchQuery>,
     req: HttpRequest,
 ) -> HandlerResult {
     let lang = path.into_inner();
     let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
+    let user = user.as_ref();
 
-    let mine = match &user {
-        Some(u) => CharacterSheet::load_all(Character::for_owner(u.0.id)?)?,
-        None => vec![],
-    };
-    let public = CharacterSheet::load_all(Character::public()?)?;
-    ctx.insert("mine", &summaries(&mine));
-    ctx.insert("public", &summaries(&public));
+    let text: String = query.q.as_deref().unwrap_or_default().trim().chars().take(100).collect();
+    if !text.is_empty() {
+        let found = CharacterSheet::load_all(Character::search(&text, user.map(|u| u.0.id))?)?;
+        ctx.insert("results", &summaries(&found, user));
+    } else {
+        let mine = match user {
+            Some(u) => CharacterSheet::load_all(Character::for_owner(u.0.id)?)?,
+            None => vec![],
+        };
+        let public = CharacterSheet::load_all(Character::public()?)?;
+        ctx.insert("mine", &summaries(&mine, user));
+        ctx.insert("public", &summaries(&public, user));
+    }
+    ctx.insert("search_text", &text);
     render(&data, "characters/index.html", &ctx)
 }
 
@@ -263,11 +298,7 @@ pub async fn create_character(
     form: web::Form<NewCharacterForm>,
 ) -> HandlerResult {
     let lang = path.into_inner();
-    let name = form.name.trim();
-    if name.is_empty() {
-        return Err(CustomError::new(400, "A character needs a name".to_owned()));
-    }
-    let character = Character::create(user.0.id, &CharacterData::new(name))?;
+    let character = Character::create(user.0.id, &CharacterData::new(&form.name))?;
     Ok(HttpResponse::SeeOther()
         .insert_header(("Location", format!("/{lang}/character/{}/edit", character.slug)))
         .finish())
@@ -283,15 +314,22 @@ pub async fn view_character(
 ) -> HandlerResult {
     let (lang, slug) = path.into_inner();
     let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let sheet = CharacterSheet::load(&slug)?;
-    let can_edit = user.is_some_and(|u| owned(&u, sheet.character.clone()).is_ok());
-    if !sheet.character.data.public && !can_edit {
-        return Err(not_authorized());
-    }
+    let sheet = visible_sheet(user.as_ref(), &slug)?;
     insert_sheet(&mut ctx, &sheet, false, units(&req));
     insert_budget(&mut ctx, &sheet.cost(), false);
-    ctx.insert("can_edit", &can_edit);
+    ctx.insert("can_edit", &is_owner(user.as_ref(), &sheet.character));
+    ctx.insert("signed_in", &user.is_some());
     render(&data, "characters/view.html", &ctx)
+}
+
+/// Copies a visible character (any public one, or the user's own) to the user.
+#[post("/{lang}/character/{slug}/clone")]
+pub async fn clone_character(path: web::Path<(String, String)>, user: CurrentUser) -> HandlerResult {
+    let (lang, slug) = path.into_inner();
+    let copy = visible_sheet(Some(&user), &slug)?.clone_for(user.0.id)?;
+    Ok(HttpResponse::SeeOther()
+        .insert_header(("Location", format!("/{lang}/character/{}/edit", copy.slug)))
+        .finish())
 }
 
 #[get("/{lang}/character/{slug}/edit")]
@@ -432,7 +470,7 @@ pub async fn update_trait(
     let form: TraitForm = serde_html_form::from_bytes(&body)?;
 
     let updated = TraitData {
-        aps: form.aps.unwrap_or(0).max(0),
+        aps: form.aps.unwrap_or(0),
         linked: form.linked,
         level: form.level.filter(|l| !l.is_empty()),
         value: form.value,

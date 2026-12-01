@@ -114,7 +114,7 @@ impl GadgetDesign {
 }
 
 fn div_ceil(n: i32, d: i32) -> i32 {
-    (n + d - 1) / d
+    n / d + i32::from(n % d > 0)
 }
 
 fn lookup(table: &[(u32, i32)], key: u32) -> Option<i32> {
@@ -151,28 +151,28 @@ fn standard_cost(g: &Gadget, warnings: &mut Vec<String>) -> i32 {
         warnings.push(format!("{}: every Gadget needs a BODY", g.name));
     }
 
-    let mut cost = 0;
+    let mut cost: i32 = 0;
     for a in &g.attributes {
         let fc = a.attribute.factor_cost() as i32
             + reliability
             + if a.italic { ITALIC_FACTOR_COST } else { 0 }
-            + if g.hardened && a.attribute == Attribute::Body { HARDENED_FACTOR_COST } else { 0 }
-            + modifier_total(&a.modifiers, warnings);
-        cost += purchase(0, fc, a.aps);
+            + if g.hardened && a.attribute == Attribute::Body { HARDENED_FACTOR_COST } else { 0 };
+        let fc = fc.saturating_add(modifier_total(&a.modifiers, warnings));
+        cost = cost.saturating_add(purchase(0, fc, a.aps));
     }
     for ability in &g.abilities {
         match ability_cost(ability, None, reliability, warnings) {
-            Some(hp) => cost += hp,
+            Some(hp) => cost = cost.saturating_add(hp),
             None => warnings.push(format!("{}: unknown {}", g.name, ability.name)),
         }
     }
     for aps in [g.av, g.ev, g.range].into_iter().filter(|aps| *aps > 0) {
-        cost += purchase(DIRECT_BASE_COST, DIRECT_FACTOR_COST + reliability, aps);
+        cost = cost.saturating_add(purchase(DIRECT_BASE_COST, DIRECT_FACTOR_COST + reliability, aps));
     }
 
-    let drawbacks: i32 = resolve_all(&g.drawbacks, catalog::drawback, warnings).iter().map(|(_, v)| v).sum::<i32>()
-        + g.ammo.map_or(0, ammo_bonus);
-    let cost = (cost - drawbacks).max(div_ceil(cost, 2));
+    let drawbacks = resolve_all(&g.drawbacks, catalog::drawback, warnings).iter()
+        .fold(g.ammo.map_or(0, ammo_bonus), |sum, (_, v)| sum.saturating_add(*v));
+    let cost = cost.saturating_sub(drawbacks).max(div_ceil(cost, 2));
 
     div_ceil(cost, if g.taken_away { TAKEN_AWAY_DIVISOR } else { FIXED_DIVISOR })
 }
@@ -183,7 +183,7 @@ fn omni_cost(o: &OmniGadget, warnings: &mut Vec<String>) -> i32 {
         warnings.push(format!("{}: Range D requires Range A or B", o.name));
     }
     let fc = OMNI_FACTOR_COST
-        + o.ranges.iter().map(|r| r.factor_cost()).sum::<i32>()
+        + o.ranges.iter().map(|r| r.factor_cost()).take(4).sum::<i32>()
         + reliability_modifier(&o.name, o.reliability, warnings);
     div_ceil(purchase(OMNI_BASE_COST, fc, o.aps), OMNI_DIVISOR)
 }

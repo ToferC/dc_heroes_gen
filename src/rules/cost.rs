@@ -91,7 +91,8 @@ pub struct CostSheet {
 
 /// Hero Point cost of `aps` APs with a (possibly modified) Factor Cost.
 pub(super) fn purchase(base_cost: u32, factor_cost: i32, aps: u32) -> i32 {
-    (base_cost + ap_cost(factor_cost.max(1) as u32, aps)) as i32
+    let cost = base_cost.saturating_add(ap_cost(factor_cost.max(1) as u32, aps));
+    i32::try_from(cost).unwrap_or(i32::MAX)
 }
 
 /// The Hero Point cost, bonus or Factor Cost modifier of a picked trait.
@@ -137,7 +138,7 @@ fn label(pick: &Pick) -> String {
 /// Sum of the Factor Cost modifiers of picked bonuses and limitations.
 pub(super) fn modifier_total(modifiers: &[Pick], warnings: &mut Vec<String>) -> i32 {
     let find = |name: &str| catalog::bonus(name).or_else(|| catalog::limitation(name));
-    resolve_all(modifiers, find, warnings).iter().map(|(_, v)| v).sum()
+    resolve_all(modifiers, find, warnings).iter().fold(0, |sum, (_, v)| sum.saturating_add(*v))
 }
 
 /// Factor Cost reduction for buying only some of a Skill's Subskills.
@@ -200,7 +201,7 @@ pub fn ability_cost(
     if !ability.modifiers.is_empty() && ability.kind == AbilityKind::Skill {
         warnings.push(format!("{}: Bonuses and Limitations apply only to Powers", ability.name));
     }
-    fc += fc_adjust + modifier_total(&ability.modifiers, warnings);
+    fc = fc.saturating_add(fc_adjust).saturating_add(modifier_total(&ability.modifiers, warnings));
 
     Some(purchase(base_cost, fc, aps))
 }
@@ -243,14 +244,15 @@ pub fn cost(build: &Build) -> CostSheet {
         hero_points: purchase(0, catalog::WEALTH_FACTOR_COST as i32, build.wealth),
     });
 
-    let spent = items.iter().map(|i| i.hero_points).sum();
-    let budget = (build.budget
-        + catalog::BACKGROUND_ELEMENT_BONUS * build.background_elements.min(3)) as i32;
+    let spent = items.iter().fold(0i32, |sum, i| sum.saturating_add(i.hero_points));
+    let budget = build.budget
+        .saturating_add(catalog::BACKGROUND_ELEMENT_BONUS * build.background_elements.min(3))
+        .min(i32::MAX as u32) as i32;
     if spent > budget {
         warnings.push(format!("Over budget by {} Hero Points", spent - budget));
     }
 
-    CostSheet { items, spent, budget, remaining: budget - spent, warnings }
+    CostSheet { items, spent, budget, remaining: budget.saturating_sub(spent), warnings }
 }
 
 #[cfg(test)]
@@ -318,6 +320,21 @@ mod tests {
         // All Subskills is the whole Skill.
         let all = ["Analysis", "Drawing Plans"];
         assert_eq!(ability_hp(&build, only("Scientist", 4, &all)), ability_hp(&build, skill("Scientist", 4)));
+    }
+
+    #[test]
+    fn hostile_values_do_not_overflow() {
+        let build = Build {
+            budget: u32::MAX,
+            abilities: vec![Ability {
+                modifiers: vec![Pick { name: "Miscellaneous Bonus".into(), level: None, value: Some(i32::MAX) }],
+                ..power("Energy Blast", u32::MAX)
+            }],
+            advantages: vec![Pick { name: "Gadget".into(), level: None, value: Some(i32::MAX) }; 3],
+            ..Default::default()
+        };
+        let sheet = cost(&build);
+        assert_eq!(sheet.spent, i32::MAX);
     }
 
     #[test]

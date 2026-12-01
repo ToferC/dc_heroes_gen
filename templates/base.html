@@ -59,6 +59,9 @@
 
         .trait-row { border-radius: .75rem; }
 
+        /* Out-of-range input is marked (htmx does not send invalid forms) */
+        .form-control:invalid { border-color: var(--bs-form-invalid-border-color); }
+
         /* Theme toggle shows the theme you can switch to */
         :root[data-bs-theme="dark"] .theme-icon-moon,
         :root[data-bs-theme="light"] .theme-icon-sun { display: none; }
@@ -145,6 +148,8 @@
 
     <div class="row">
 
+        <div id="request-errors" class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080" aria-live="assertive"></div>
+
         <div id="main-body">
             {% block content %}
             {% endblock content %}
@@ -183,6 +188,25 @@
                 show();
             });
             show();
+
+            // Show failed htmx requests (e.g. validation errors) instead of failing silently.
+            document.body.addEventListener("htmx:responseError", (event) => {
+                const alert = document.createElement("div");
+                alert.className = "alert alert-danger alert-dismissible shadow";
+                alert.setAttribute("role", "alert");
+                alert.textContent = event.detail.xhr.responseText || event.detail.xhr.statusText;
+                const close = document.createElement("button");
+                close.type = "button";
+                close.className = "btn-close";
+                close.setAttribute("data-bs-dismiss", "alert");
+                close.setAttribute("aria-label", "Close");
+                alert.append(close);
+                document.getElementById("request-errors").append(alert);
+                setTimeout(() => alert.remove(), 8000);
+            });
+
+            // Explain inputs htmx refused to send.
+            document.body.addEventListener("htmx:validation:failed", (event) => event.target.reportValidity());
 
             // Units: cookie read by the server when describing APs; metric by default.
             const units = document.getElementById("units-toggle");

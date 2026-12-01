@@ -19,6 +19,36 @@ use sendgrid::SGClient;
 #[macro_use]
 extern crate diesel;
 
+use fluent_templates::{static_loader, FluentLoader};
+
+static_loader! {
+    static LOCALES = {
+        locales: "./i18n/",
+        fallback_language: "en",
+        customise: |bundle| bundle.set_use_isolating(false),
+    };
+}
+
+/// Templates with the `snake_case` filter and `fluent` translation function.
+pub fn templates() -> Tera {
+    let mut tera = Tera::new("templates/**/*").expect("Unable to load templates");
+    tera.register_filter("snake_case", tera_text_filters::snake_case);
+    tera.register_function("fluent", FluentLoader::new(&*LOCALES));
+    tera
+}
+
+/// Signed session cookie; `secure` (HTTPS only) in production.
+pub fn session_middleware(
+    key: actix_web::cookie::Key,
+    secure: bool,
+) -> actix_session::SessionMiddleware<actix_session::storage::CookieSessionStore> {
+    actix_session::SessionMiddleware::builder(actix_session::storage::CookieSessionStore::default(), key)
+        .cookie_secure(secure)
+        .cookie_http_only(true)
+        .cookie_same_site(actix_web::cookie::SameSite::Lax)
+        .build()
+}
+
 extern crate diesel_migrations;
 
 pub const APP_NAME: &str = "DC Heroes Character Generator";

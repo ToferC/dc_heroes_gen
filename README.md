@@ -18,6 +18,13 @@ Build, cost and validate characters for the DC Heroes RPG, 3rd edition. See [doc
    - `ENVIRONMENT=test`
 3. `cargo run` — migrations run on startup; the app serves on `127.0.0.1:8080`.
 
+## Tests
+
+```sh
+cargo test                     # rules engine and model unit tests
+cargo test -- --include-ignored  # plus database and HTTP access-control tests (needs .env)
+```
+
 ## Docker
 
 ```sh

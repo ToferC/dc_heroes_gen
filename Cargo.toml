@@ -58,3 +58,6 @@ features = [
 
 [build-dependencies]
 static-files = "0.2.1"
+
+[dev-dependencies]
+actix-http = "3"

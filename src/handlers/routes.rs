@@ -48,6 +48,7 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(create_character)
         .service(edit_character)
         .service(view_character)
+        .service(clone_character)
         .service(update_character)
         .service(delete_character)
         .service(add_trait)
