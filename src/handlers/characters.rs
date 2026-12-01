@@ -14,7 +14,7 @@ use crate::errors::CustomError;
 use crate::models::{
     AttributeAps, Character, CharacterData, CharacterSheet, Trait, TraitData, TraitKind,
 };
-use crate::rules::benchmark::{self, BENCHMARKS};
+use crate::rules::benchmark::{self, Units};
 use crate::rules::catalog::{self, Attribute, Subskill, Value};
 use crate::rules::cost::{Attributes, CostSheet};
 use crate::{generate_basic_context, AppData};
@@ -29,6 +29,11 @@ const ATTRIBUTE_FIELDS: [(&str, Attribute); 9] = [
 ];
 
 type HandlerResult = Result<HttpResponse, CustomError>;
+
+/// The reader's unit preference (cookie set by the navbar toggle), metric by default.
+fn units(req: &HttpRequest) -> Units {
+    Units::parse(req.cookie("units").as_ref().map(|c| c.value()))
+}
 
 fn render(data: &AppData, template: &str, ctx: &Context) -> HandlerResult {
     Ok(HttpResponse::Ok().content_type("text/html; charset=utf-8").body(data.tmpl.render(template, ctx)?))
@@ -108,11 +113,11 @@ struct TraitView<'a> {
     info: Option<CatalogInfo>,
 }
 
-fn trait_view<'a>(t: &'a Trait, attributes: &Attributes) -> TraitView<'a> {
+fn trait_view<'a>(t: &'a Trait, attributes: &Attributes, units: Units) -> TraitView<'a> {
     let (hero_points, warnings) = t.hero_points(attributes);
     let aps = t.aps_used(attributes);
     let description = match (t.data.kind, catalog::power(&t.data.name)) {
-        (TraitKind::Power, Some(def)) => benchmark::describe_power(def, aps.max(0) as u32),
+        (TraitKind::Power, Some(def)) => benchmark::describe_power(def, aps.max(0) as u32, units),
         _ => vec![],
     };
     TraitView { t, aps, description, hero_points, warnings, info: catalog_info(t.data.kind, &t.data.name) }
@@ -128,7 +133,7 @@ struct StatField {
     hint: String,
 }
 
-fn stat_fields(character: &Character) -> Vec<StatField> {
+fn stat_fields(character: &Character, units: Units) -> Vec<StatField> {
     let stored = &character.data.attributes;
     let attributes = Attributes::from(stored);
     let mut fields: Vec<_> = ATTRIBUTE_FIELDS.iter()
@@ -137,7 +142,7 @@ fn stat_fields(character: &Character) -> Vec<StatField> {
             label: a.label(),
             fc: a.factor_cost(),
             aps: attributes.get(a) as i32,
-            hint: benchmark::describe_attribute(a, attributes.get(a)).unwrap_or_default(),
+            hint: benchmark::describe_attribute(a, attributes.get(a), units).unwrap_or_default(),
         })
         .collect();
     let wealth = character.data.wealth.max(0);
@@ -201,17 +206,17 @@ fn insert_budget(ctx: &mut Context, cost: &CostSheet, oob: bool) {
 }
 
 /// Everything the builder and sheet templates need about a character.
-fn insert_sheet(ctx: &mut Context, sheet: &CharacterSheet, lists_oob: bool) {
+fn insert_sheet(ctx: &mut Context, sheet: &CharacterSheet, lists_oob: bool, units: Units) {
     let attributes = Attributes::from(&sheet.character.data.attributes);
     let mut traits: HashMap<String, Vec<TraitView>> =
         KINDS.iter().map(|k| (format!("{k:?}"), vec![])).collect();
     for t in &sheet.traits {
-        traits.entry(format!("{:?}", t.data.kind)).or_default().push(trait_view(t, &attributes));
+        traits.entry(format!("{:?}", t.data.kind)).or_default().push(trait_view(t, &attributes, units));
     }
     ctx.insert("character", &sheet.character);
     ctx.insert("traits", &traits);
     ctx.insert("kinds", &KINDS);
-    ctx.insert("stat_fields", &stat_fields(&sheet.character));
+    ctx.insert("stat_fields", &stat_fields(&sheet.character, units));
     ctx.insert("lists_oob", &lists_oob);
 }
 
@@ -283,7 +288,7 @@ pub async fn view_character(
     if !sheet.character.data.public && !can_edit {
         return Err(not_authorized());
     }
-    insert_sheet(&mut ctx, &sheet, false);
+    insert_sheet(&mut ctx, &sheet, false, units(&req));
     insert_budget(&mut ctx, &sheet.cost(), false);
     ctx.insert("can_edit", &can_edit);
     render(&data, "characters/view.html", &ctx)
@@ -300,7 +305,7 @@ pub async fn edit_character(
     let (lang, slug) = path.into_inner();
     let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
     let sheet = owned_sheet(&user, &slug)?;
-    insert_sheet(&mut ctx, &sheet, false);
+    insert_sheet(&mut ctx, &sheet, false, units(&req));
     insert_budget(&mut ctx, &sheet.cost(), false);
     ctx.insert("catalog", &catalog_options());
     ctx.insert("default_budget", &catalog::DEFAULT_HERO_POINTS);
@@ -327,7 +332,7 @@ pub async fn update_character(
     Character::update(character.id, &form)?;
 
     let sheet = CharacterSheet::load(&slug)?;
-    insert_sheet(&mut ctx, &sheet, true);
+    insert_sheet(&mut ctx, &sheet, true, units(&req));
     insert_budget(&mut ctx, &sheet.cost(), false);
     render(&data, "characters/_details_response.html", &ctx)
 }
@@ -347,13 +352,13 @@ pub struct NewTraitForm {
 }
 
 /// Renders one trait row with the budget bar out of band.
-fn trait_response(data: &AppData, mut ctx: Context, character_id: Uuid, trait_id: Option<Uuid>) -> HandlerResult {
+fn trait_response(data: &AppData, mut ctx: Context, character_id: Uuid, trait_id: Option<Uuid>, units: Units) -> HandlerResult {
     let sheet = CharacterSheet::load(&Character::get_by_id(character_id)?.slug)?;
     let attributes = Attributes::from(&sheet.character.data.attributes);
     insert_budget(&mut ctx, &sheet.cost(), true);
     ctx.insert("character", &sheet.character);
     if let Some(t) = trait_id.and_then(|id| sheet.traits.iter().find(|t| t.id == id)) {
-        ctx.insert("tv", &trait_view(t, &attributes));
+        ctx.insert("tv", &trait_view(t, &attributes, units));
     }
     render(data, "characters/_trait_response.html", &ctx)
 }
@@ -388,7 +393,7 @@ pub async fn add_trait(
         trait_data.aps = 1;
     }
     let created = Trait::create(character.id, &trait_data)?;
-    trait_response(&data, ctx, character.id, Some(created.id))
+    trait_response(&data, ctx, character.id, Some(created.id), units(&req))
 }
 
 /// Editable trait fields; the kind, name and modifiers are kept.
@@ -436,7 +441,7 @@ pub async fn update_trait(
         ..t.data
     };
     Trait::update(trait_id, &updated)?;
-    trait_response(&data, ctx, character.id, Some(trait_id))
+    trait_response(&data, ctx, character.id, Some(trait_id), units(&req))
 }
 
 #[delete("/{lang}/trait/{id}")]
@@ -451,7 +456,7 @@ pub async fn delete_trait(
     let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
     let (_, character) = owned_trait(&user, trait_id)?;
     Trait::delete(trait_id)?;
-    trait_response(&data, ctx, character.id, None)
+    trait_response(&data, ctx, character.id, None, units(&req))
 }
 
 #[get("/{lang}/benchmarks")]
@@ -463,6 +468,6 @@ pub async fn benchmarks(
 ) -> HandlerResult {
     let lang = path.into_inner();
     let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    ctx.insert("benchmarks", &BENCHMARKS);
+    ctx.insert("benchmarks", &benchmark::table(units(&req)));
     render(&data, "benchmarks.html", &ctx)
 }

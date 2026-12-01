@@ -239,3 +239,6 @@ volume = Volume
 money = Argent
 information = Information
 speed = Vitesse
+units-toggle = Basculer entre unités métriques et impériales
+metric = Métrique
+imperial = Impérial

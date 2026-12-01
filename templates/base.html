@@ -125,6 +125,11 @@
             </ul>
 
             <a class="btn btn-dark" href="/toggle_language{{ path }}">{{ fluent(key="language-toggle", lang=lang ) }}</a>
+            <button id="units-toggle" type="button" class="btn btn-dark"
+                    data-metric="{{ fluent(key="metric", lang=lang ) }}" data-imperial="{{ fluent(key="imperial", lang=lang ) }}"
+                    title="{{ fluent(key="units-toggle", lang=lang ) }}" aria-label="{{ fluent(key="units-toggle", lang=lang ) }}">
+                {{ fluent(key="metric", lang=lang ) }}
+            </button>
             <button id="theme-toggle" type="button" class="btn btn-dark" aria-pressed="false"
                     aria-label="{{ fluent(key="dark-mode", lang=lang ) }}" title="{{ fluent(key="dark-mode", lang=lang ) }}">
                 <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6 .278a.77.77 0 0 1 .08.858 7.2 7.2 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277q.792-.001 1.533-.16a.79.79 0 0 1 .81.316.73.73 0 0 1-.031.893A8.35 8.35 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.75.75 0 0 1 6 .278"/></svg>
@@ -178,6 +183,16 @@
                 show();
             });
             show();
+
+            // Units: cookie read by the server when describing APs; metric by default.
+            const units = document.getElementById("units-toggle");
+            const current = (document.cookie.match(/(?:^|; )units=(\w+)/) || [])[1] === "imperial" ? "imperial" : "metric";
+            units.textContent = units.dataset[current];
+            units.addEventListener("click", () => {
+                const next = current === "metric" ? "imperial" : "metric";
+                document.cookie = `units=${next}; path=/; max-age=31536000; samesite=lax`;
+                location.reload();
+            });
         })();
     </script>
 
