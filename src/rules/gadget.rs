@@ -7,14 +7,16 @@
 //! - Drawbacks (including Ammo) reduce the cost, to no less than half (rounded up);
 //! - finally the cost is divided by the Gadget Bonus: 4 if it can be Taken Away, else 2 (rounded up).
 //!
-//! An Omni-Gadget has a single AP rating: Base Cost 10, Factor Cost 5 plus its Ranges,
-//! divided by 5.
+//! Gadget Powers and Skills cannot be linked.
+//!
+//! An Omni-Gadget has a single AP rating: Base Cost 10, Factor Cost 5 plus its Ranges
+//! and Reliability, divided by 5.
 
 use serde::{Deserialize, Serialize};
 
 use super::ap::ap_cost;
 use super::catalog::{self, Attribute};
-use super::cost::{ability_cost, modifier_total, purchase, resolve_all, Ability, Attributes, Pick};
+use super::cost::{ability_cost, modifier_total, purchase, resolve_all, Ability, Pick};
 
 /// Reliability Number → Factor Cost modifier.
 pub const RELIABILITY: &[(u32, i32)] = &[(0, 3), (2, 2), (3, 1), (5, 0), (7, -1), (9, -2), (11, -3)];
@@ -91,6 +93,7 @@ impl OmniRange {
 pub struct OmniGadget {
     pub name: String,
     pub aps: u32,
+    pub reliability: u32,
     pub ranges: Vec<OmniRange>,
 }
 
@@ -134,19 +137,22 @@ pub fn gadget_cost(design: &GadgetDesign, warnings: &mut Vec<String>) -> i32 {
     }
 }
 
-fn standard_cost(g: &Gadget, warnings: &mut Vec<String>) -> i32 {
-    let reliability = lookup(RELIABILITY, g.reliability).unwrap_or_else(|| {
-        warnings.push(format!("{}: Reliability Number must be one of 0, 2, 3, 5, 7, 9, 11", g.name));
+/// Factor Cost modifier for a Reliability Number (0 with a warning if invalid).
+fn reliability_modifier(name: &str, reliability: u32, warnings: &mut Vec<String>) -> i32 {
+    lookup(RELIABILITY, reliability).unwrap_or_else(|| {
+        warnings.push(format!("{name}: Reliability Number must be one of 0, 2, 3, 5, 7, 9, 11"));
         0
-    });
+    })
+}
+
+fn standard_cost(g: &Gadget, warnings: &mut Vec<String>) -> i32 {
+    let reliability = reliability_modifier(&g.name, g.reliability, warnings);
     if !g.attributes.iter().any(|a| a.attribute == Attribute::Body) {
         warnings.push(format!("{}: every Gadget needs a BODY", g.name));
     }
 
-    let mut attributes = Attributes::default();
     let mut cost = 0;
     for a in &g.attributes {
-        set(&mut attributes, a.attribute, a.aps);
         let fc = a.attribute.factor_cost() as i32
             + reliability
             + if a.italic { ITALIC_FACTOR_COST } else { 0 }
@@ -155,7 +161,7 @@ fn standard_cost(g: &Gadget, warnings: &mut Vec<String>) -> i32 {
         cost += purchase(0, fc, a.aps);
     }
     for ability in &g.abilities {
-        match ability_cost(ability, &attributes, reliability, warnings) {
+        match ability_cost(ability, None, reliability, warnings) {
             Some(hp) => cost += hp,
             None => warnings.push(format!("{}: unknown {}", g.name, ability.name)),
         }
@@ -176,19 +182,10 @@ fn omni_cost(o: &OmniGadget, warnings: &mut Vec<String>) -> i32 {
     if has(OmniRange::D) && !(has(OmniRange::A) || has(OmniRange::B)) {
         warnings.push(format!("{}: Range D requires Range A or B", o.name));
     }
-    let fc = OMNI_FACTOR_COST + o.ranges.iter().map(|r| r.factor_cost()).sum::<i32>();
+    let fc = OMNI_FACTOR_COST
+        + o.ranges.iter().map(|r| r.factor_cost()).sum::<i32>()
+        + reliability_modifier(&o.name, o.reliability, warnings);
     div_ceil(purchase(OMNI_BASE_COST, fc, o.aps), OMNI_DIVISOR)
-}
-
-fn set(attributes: &mut Attributes, attribute: Attribute, aps: u32) {
-    let field = match attribute {
-        Attribute::Dex => &mut attributes.dex, Attribute::Str => &mut attributes.str,
-        Attribute::Body => &mut attributes.body, Attribute::Int => &mut attributes.int,
-        Attribute::Will => &mut attributes.will, Attribute::Mind => &mut attributes.mind,
-        Attribute::Infl => &mut attributes.infl, Attribute::Aura => &mut attributes.aura,
-        Attribute::Spirit => &mut attributes.spirit,
-    };
-    *field = aps;
 }
 
 #[cfg(test)]
@@ -223,8 +220,8 @@ mod tests {
 
     #[test]
     fn costs_batarang_with_catalog_gliding() {
-        // The book prices Gliding at FC 1, Base Cost 10 (total 22); the Appendix D table
-        // has FC 2, Base Cost 5: BODY 72 + Gliding 5 + 5 = 82, ÷ 4 = 21.
+        // The book's example prices Gliding at FC 1, Base Cost 10 (total 22); the formula
+        // with Appendix D's FC 2, Base Cost 5 gives BODY 72 + Gliding 5 + 5 = 82, ÷ 4 = 21.
         let batarang = Gadget {
             name: "Batarang".into(), reliability: 0, taken_away: true,
             attributes: vec![attr(Attribute::Body, 7)],
@@ -267,6 +264,18 @@ mod tests {
     }
 
     #[test]
+    fn gadget_abilities_cannot_be_linked() {
+        let g = Gadget {
+            name: "Gun".into(), reliability: 5,
+            attributes: vec![attr(Attribute::Body, 4)],
+            abilities: vec![Ability { linked: true, ..power("Energy Blast", 5) }],
+            ..Default::default()
+        };
+        // Linking ignored: Energy Blast 5 APs at FC 3 = 12 + 15; BODY 18; 45 ÷ 2.
+        assert_eq!(cost(g), (23, vec!["Energy Blast cannot be linked here".to_owned()]));
+    }
+
+    #[test]
     fn italic_and_hardened_add_factor_cost() {
         let armor = |italic, hardened| Gadget {
             name: "Armor".into(), reliability: 5, hardened,
@@ -279,8 +288,14 @@ mod tests {
 
     #[test]
     fn costs_omni_gadget_example() {
-        let fan = OmniGadget { name: "Miniature Fan".into(), aps: 10, ranges: vec![OmniRange::A, OmniRange::B, OmniRange::C, OmniRange::D] };
-        assert_eq!(gadget_cost(&GadgetDesign::Omni(fan), &mut vec![]), 34);
+        let fan = |reliability| GadgetDesign::Omni(OmniGadget {
+            name: "Miniature Fan".into(), aps: 10, reliability,
+            ranges: vec![OmniRange::A, OmniRange::B, OmniRange::C, OmniRange::D],
+        });
+        // FC 10: 160 + 10 = 170, ÷ 5 (the book's example, at R# 5).
+        assert_eq!(gadget_cost(&fan(5), &mut vec![]), 34);
+        // R# 0 adds +3: FC 13 = FC 10 + FC 3: 160 + 48 + 10 = 218, ÷ 5.
+        assert_eq!(gadget_cost(&fan(0), &mut vec![]), 44);
     }
 
     #[test]
@@ -288,7 +303,7 @@ mod tests {
         let (_, warnings) = cost(Gadget { name: "Thing".into(), reliability: 4, ..Default::default() });
         assert_eq!(warnings.len(), 2);
         let mut warnings = vec![];
-        gadget_cost(&GadgetDesign::Omni(OmniGadget { name: "X".into(), aps: 5, ranges: vec![OmniRange::D] }), &mut warnings);
+        gadget_cost(&GadgetDesign::Omni(OmniGadget { name: "X".into(), aps: 5, reliability: 5, ranges: vec![OmniRange::D] }), &mut warnings);
         assert_eq!(warnings, ["X: Range D requires Range A or B"]);
     }
 

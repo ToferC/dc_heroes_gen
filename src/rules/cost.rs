@@ -155,11 +155,11 @@ fn subskill_reduction(skill: &catalog::SkillDef, ability: &Ability, warnings: &m
     skill.subskills.len().saturating_sub(known) as i32
 }
 
-/// Hero Point cost of a Power or Skill. `attributes` supply linked APs;
-/// `fc_adjust` is any further Factor Cost change (e.g. a Gadget's Reliability).
-pub(super) fn ability_cost(
+/// Hero Point cost of a Power or Skill. `attributes` supply linked APs (`None`: linking
+/// not allowed, as on Gadgets); `fc_adjust` is any further Factor Cost change.
+pub fn ability_cost(
     ability: &Ability,
-    attributes: &Attributes,
+    attributes: Option<&Attributes>,
     fc_adjust: i32,
     warnings: &mut Vec<String>,
 ) -> Option<i32> {
@@ -185,12 +185,13 @@ pub(super) fn ability_cost(
 
     let mut aps = ability.aps;
     if ability.linked {
-        match link {
-            Some(attribute) => {
+        match (link, attributes) {
+            (Some(attribute), Some(attributes)) => {
                 aps = attributes.get(attribute);
                 fc = (fc - catalog::LINK_FACTOR_COST_REDUCTION as i32).max(1);
             }
-            None => warnings.push(format!("{} has no Link Attribute", ability.name)),
+            (None, _) => warnings.push(format!("{} has no Link Attribute", ability.name)),
+            (_, None) => warnings.push(format!("{} cannot be linked here", ability.name)),
         }
     }
 
@@ -215,7 +216,7 @@ pub fn cost(build: &Build) -> CostSheet {
     }
 
     for ability in &build.abilities {
-        match ability_cost(ability, &build.attributes, 0, &mut warnings) {
+        match ability_cost(ability, Some(&build.attributes), 0, &mut warnings) {
             Some(hero_points) => items.push(LineItem { label: ability.name.clone(), hero_points }),
             None => warnings.push(format!("Unknown: {}", ability.name)),
         }
@@ -270,7 +271,7 @@ mod tests {
     }
 
     fn ability_hp(build: &Build, ability: Ability) -> i32 {
-        ability_cost(&ability, &build.attributes, 0, &mut vec![]).unwrap()
+        ability_cost(&ability, Some(&build.attributes), 0, &mut vec![]).unwrap()
     }
 
     #[test]
