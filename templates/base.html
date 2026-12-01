@@ -11,6 +11,17 @@
         <title>{{ fluent(key="app-name", lang=lang )}}</title>
     {% endblock title %}
 
+    <script>
+        // Theme: saved choice, else the OS preference.
+        (() => {
+            let theme;
+            try { theme = localStorage.getItem("theme"); } catch (e) {}
+            theme = theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.dataset.bsTheme = theme;
+            document.documentElement.dataset.mdbTheme = theme;
+        })();
+    </script>
+
     {% block preload %}
 
         <script src="https://cdnjs.cloudflare.com/ajax/libs/htmx/1.9.10/htmx.min.js" integrity="sha512-9qpauSP4+dDIldsrdNEZ2Z7JoyLZGfJsAP2wfXnc3drOh+5NXOBxjlq3sGXKdulmN9W+iwLxRt42zKMa8AHEeg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -39,299 +50,21 @@
         
     {% block style %}
     <style>
+        :root[data-bs-theme="light"] { color-scheme: light; }
+        :root[data-bs-theme="dark"] { color-scheme: dark; }
 
-            :root {
-                color-scheme: light dark;
-            }
+        .btn + .btn { margin-left: .5rem; }
 
-            body {
-                background-color: light-dark(white, rgb(37, 37, 37));
-                color: light-dark(black, white);
-            }
-            
+        .navbar-toggler { border-color: rgba(255, 255, 255, .5); color: #fff; }
 
-            hr {
-                border-top-color: light-dark(black,white);
-                color: light-dark(black,#ffffff);
-                background: light-dark(black,white);
-                background-color: light-dark(black,white);
-            }
+        .trait-row { border-radius: .75rem; }
 
-            a {
-                color: blue;
-                text-decoration: underline;
-            }
+        /* Theme toggle shows the theme you can switch to */
+        :root[data-bs-theme="dark"] .theme-icon-moon,
+        :root[data-bs-theme="light"] .theme-icon-sun { display: none; }
 
-            .form-text {
-                color: light-dark(rgb(54, 53, 53), rgb(209, 206, 206));
-            }
-
-            .card {
-                color: light-dark(black, white);
-                background-color: light-dark(rgb(209, 208, 208), rgb(54, 54, 54));
-                border: 1px solid light-dark(rgb(47, 47, 47), rgb(200, 199, 199));
-                border-radius: 25px;
-            }
-
-            .slider {
-            width: 100%;
-            height: 25px;
-            background: light-dark(black, grey);
-            color: light-dark(black, white);
-            outline: none;
-            opacity: 0.7;
-            -webkit-transition: .2s;
-            transition: opacity .2s;
-            }
-
-            .slider:hover {
-                opacity: 1;
-            }
-
-            .slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 25px;
-            height: 25px;
-            background: #4CAF50;
-            cursor: pointer;
-            }
-
-            .slider::-moz-range-thumb {
-            width: 25px;
-            height: 25px;
-            background: #4CAF50;
-            cursor: pointer;
-            }
-
-            table {
-            font-family: arial, sans-serif;
-            border-collapse: collapse;
-            width: 100%;
-            }
-
-            input[type="number"] {
-                width: 100%; 
-                box-sizing: border-box;
-                -webkit-box-sizing:border-box;
-                -moz-box-sizing: border-box;
-                background-color: light-dark(lightgray, rgb(49, 49, 49));
-                color: light-dark(black, white);
-           }
-
-           input[type="text"] {
-                width: 100%; 
-                box-sizing: border-box;
-                -webkit-box-sizing:border-box;
-                -moz-box-sizing: border-box;
-                background-color: light-dark(lightgray, rgb(49, 49, 49));
-                color: light-dark(black, white);
-            }
-
-            input::placeholder {
-                color: light-dark(black, white);
-            }
-
-            textarea {
-                background-color: light-dark(lightgray, rgb(49, 49, 49));
-                color: light-dark(black, white);
-            }
-
-            td, th {
-            border: 1px solid light-dark(black, white);
-            text-align: left;
-            padding: 8px;
-            font-weight:bold;
-            }
-
-            td.text {
-            font-weight: normal;}
-
-
-            th.step, th.dice td.step td.dice {
-                width: 50%
-            }
-
-            tr:nth-child(even) {
-            background-color: light-dark(#999, #444444);
-            }
-
-            pre code {
-                background-color: light-dark(rgb(5, 0, 0), white);
-                border: 1px solid light-dark(rgb(0, 0, 0), white);
-                color: rgb(30, 255, 0);
-                display: block;
-                padding: 20px;
-            }
-
-            #cy {
-            width: 100%;
-            height: 60vh;
-            display: block;
-            }
-
-            .btn {
-                margin-left: 8px;
-            }
-
-            .btn-a11y .btn-primary {
-                background: #1b6ec2;
-            }
-
-            .btn-positive {
-                background: #1bc231;
-                color: #ffffff;
-            }
-
-            .btn-a11y .btn-primary:hover, .btn-a11y .btn-primary:focus, .btn-a11y .btn-primary:active, .btn-a11y .btn-primary.active {
-            background: light-dark(#FFF, darkgray);
-            color: #1b6ec2;
-            border-color: #1b6ec2;
-            }
-
-            .btn-a11y .btn-primary.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-default {
-            background: #FFF;
-            border: 1px solid #999;
-            }
-
-            .btn .btn-a11y .btn-default:hover, .btn-a11y .btn-default:focus, .btn-a11y .btn-default:active, .btn-a11y .btn-default.active {
-            background: #EEE;
-            border-color: #CCC;
-            }
-
-            .btn-a11y .btn-default.disabled {
-            color: #606060;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-success {
-            background: #008000;
-            }
-
-            .btn-a11y .btn-success:hover, .btn-a11y .btn-success:focus, .btn-a11y .btn-success:active, .btn-a11y .btn-success.active {
-            background: #FFF;
-            border-color: #008000;
-            color: #008000;
-            }
-
-            .btn-a11y .btn-success.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-danger {
-            background: #D50000;
-            }
-
-            .btn-a11y .btn-danger:hover, .btn-a11y .btn-danger:focus, .btn-a11y .btn-danger:active, .btn-a11y .btn-danger.active {
-            background: #FFF;
-            border-color: #D50000;
-            color: #D50000;
-            }
-
-            .btn-a11y .btn-danger.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-warning {
-            background-color: #f4d03f;
-            color: #f0e5e5;
-            border: 1px solid #999;
-            }
-
-            .btn-a11y .btn-warning:visited {
-            color: #e6dada;
-            }
-
-            .btn-a11y .btn-warning:hover, .btn-a11y .btn-warning:focus, .btn-a11y .btn-warning:active, .btn-a11y .btn-warning.active {
-            background: #FFF;
-            color: #8d6708;
-            border-color: #8d6708;
-            }
-
-            .btn-a11y .btn-warning.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-info {
-            background-color: #8cd2e7;
-            color: #7a7a7a;
-            border: 1px solid #999;
-            }
-
-            .btn-a11y .btn-info:visited {
-            color: #7f7e7e;
-            }
-
-            .btn-a11y .btn-info:hover, .btn-a11y .btn-info:focus, .btn-a11y .btn-info:active, .btn-a11y .btn-info.active {
-            background: #FFF;
-            color: #217e9b;
-            border-color: #217e9b;
-            }
-
-            .btn-a11y .btn-info.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-link {
-            color: #337ab7;
-            background-color: transparent;
-            -webkit-box-shadow: none;
-            box-shadow: none;
-            }
-
-            .btn-a11y .btn-link:hover, .btn-a11y .btn-link:focus, .btn-a11y .btn-link:active, .btn-a11y .btn-link.active {
-            color: #2a6496;
-            text-decoration: underline;
-            }
-
-            .btn-a11y .btn-link.disabled {
-            color: #606060;
-            text-decoration: none;
-            }
-
-            .navbar-toggler {
-                border-color: white;
-                background-color: gray;
-                color: white;
-            }
-
-            .iframe-container {
-            overflow: hidden;
-            padding-top: 56.25%;
-            position: relative;
-            }
-
-            .iframe-container iframe {
-            border: 0;
-            height: 100%;
-            left: 0;
-            position: absolute;
-            top: 0;
-            width: 100%;
-            }
-
-            .callout {
-                padding: 20px;
-                margin: 20px 0;
-                border: 1px solid black;
-                border-left-width: 5px;
-                border-radius: 3px;
-            }
-
+        /* Readable links in both themes (overrides MDB's fixed blue) */
+        a:not(.btn):not(.nav-link):not(.navbar-brand):not(.dropdown-item) { color: var(--bs-link-color); }
     </style>
     {% endblock style %}
 
@@ -355,6 +88,10 @@
 
                 <li class="nav-item">
                     <a class="nav-link" href="/{{ lang }}/characters">{{ fluent(key="characters", lang=lang )}}</a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/benchmarks">{{ fluent(key="benchmarks", lang=lang )}}</a>
                 </li>
 
                 <li class="nav-item">
@@ -388,6 +125,11 @@
             </ul>
 
             <a class="btn btn-dark" href="/toggle_language{{ path }}">{{ fluent(key="language-toggle", lang=lang ) }}</a>
+            <button id="theme-toggle" type="button" class="btn btn-dark" aria-pressed="false"
+                    aria-label="{{ fluent(key="dark-mode", lang=lang ) }}" title="{{ fluent(key="dark-mode", lang=lang ) }}">
+                <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6 .278a.77.77 0 0 1 .08.858 7.2 7.2 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277q.792-.001 1.533-.16a.79.79 0 0 1 .81.316.73.73 0 0 1-.031.893A8.35 8.35 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.75.75 0 0 1 6 .278"/></svg>
+                <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M8 0a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 0m0 13a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 13m8-5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 .5.5M3 8a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2A.5.5 0 0 1 3 8m10.657-5.657a.5.5 0 0 1 0 .707l-1.414 1.415a.5.5 0 1 1-.707-.708l1.414-1.414a.5.5 0 0 1 .707 0m-9.193 9.193a.5.5 0 0 1 0 .707L3.05 13.657a.5.5 0 0 1-.707-.707l1.414-1.414a.5.5 0 0 1 .707 0m9.193 2.121a.5.5 0 0 1-.707 0l-1.414-1.414a.5.5 0 0 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .707M4.464 4.465a.5.5 0 0 1-.707 0L2.343 3.05a.5.5 0 1 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .708"/></svg>
+            </button>
             
             
             </div>
@@ -419,6 +161,25 @@
         {% endblock footer %}
     </div>
 </div>
+
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const button = document.getElementById("theme-toggle");
+            const show = () => {
+                const dark = root.dataset.bsTheme === "dark";
+                button.setAttribute("aria-pressed", dark);
+            };
+            button.addEventListener("click", () => {
+                const theme = root.dataset.bsTheme === "dark" ? "light" : "dark";
+                root.dataset.bsTheme = theme;
+                root.dataset.mdbTheme = theme;
+                try { localStorage.setItem("theme", theme); } catch (e) {}
+                show();
+            });
+            show();
+        })();
+    </script>
 
     {% block scripts %}
     {% endblock scripts %}

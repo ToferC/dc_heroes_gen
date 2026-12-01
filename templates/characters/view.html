@@ -16,10 +16,11 @@
 
     <div class="table-responsive">
         <table class="table table-sm text-center">
-            <tr>{% for a in attribute_fields %}<th>{{ a.label }}</th>{% endfor %}<th>{{ fluent(key="wealth", lang=lang) }}</th></tr>
-            <tr>{% for a in attribute_fields %}<td>{{ character.attributes[a.field] }}</td>{% endfor %}<td>{{ character.wealth }}</td></tr>
+            <tr>{% for f in stat_fields %}<th scope="col">{% if f.field == "wealth" %}{{ fluent(key="wealth", lang=lang) }}{% else %}{{ f.label }}{% endif %}</th>{% endfor %}</tr>
+            <tr>{% for f in stat_fields %}<td>{{ f.aps }}</td>{% endfor %}</tr>
         </table>
     </div>
+    {% for f in stat_fields %}{% if f.hint %}<p class="small text-body-secondary mb-1">{% if f.field == "wealth" %}{{ fluent(key="wealth", lang=lang) }}{% else %}{{ f.label }}{% endif %}: {{ f.hint }}</p>{% endif %}{% endfor %}
 
     {% if character.motivation %}<p><strong>{{ fluent(key="motivation", lang=lang) }}:</strong> {{ character.motivation }}</p>{% endif %}
 
@@ -34,6 +35,7 @@
                 {% if tv.t.level %} ({{ tv.t.level }}){% endif %}
                 {% if tv.t.subskills %} ({{ tv.t.subskills | join(sep=", ") }}){% endif %}
                 {% if tv.t.linked %}<span class="badge text-bg-light">{{ fluent(key="linked", lang=lang) }}</span>{% endif %}
+                {% if tv.description %}<br><small class="text-body-secondary">{{ tv.description | join(sep=" · ") }}</small>{% endif %}
                 {% if tv.t.notes %}<br><small class="text-body-secondary">{{ tv.t.notes }}</small>{% endif %}
             </span>
             <span class="text-nowrap">{% if tv.hero_points is number %}{{ tv.hero_points }} {{ fluent(key="hp", lang=lang) }}{% endif %}</span>

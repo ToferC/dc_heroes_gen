@@ -226,3 +226,16 @@ search-skill = Chercher une compétence…
 search-advantage = Chercher un avantage…
 search-drawback = Chercher un désavantage…
 unknown-trait = Absent du catalogue des règles
+
+## Benchmarks
+benchmarks = Repères de PA
+benchmarks-intro = Chaque PA double le précédent. Au-delà de 20 PA, les valeurs continuent de doubler.
+ap-equations = Équations des PA
+dark-mode = Basculer le mode sombre
+time = Temps
+distance = Distance
+weight = Poids
+volume = Volume
+money = Argent
+information = Information
+speed = Vitesse

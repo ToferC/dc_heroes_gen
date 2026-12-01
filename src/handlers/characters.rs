@@ -14,6 +14,7 @@ use crate::errors::CustomError;
 use crate::models::{
     AttributeAps, Character, CharacterData, CharacterSheet, Trait, TraitData, TraitKind,
 };
+use crate::rules::benchmark::{self, BENCHMARKS};
 use crate::rules::catalog::{self, Attribute, Subskill, Value};
 use crate::rules::cost::{Attributes, CostSheet};
 use crate::{generate_basic_context, AppData};
@@ -100,6 +101,8 @@ fn catalog_info(kind: TraitKind, name: &str) -> Option<CatalogInfo> {
 struct TraitView<'a> {
     t: &'a Trait,
     aps: i32,
+    /// What the APs mean in the real world.
+    description: Vec<String>,
     hero_points: Option<i32>,
     warnings: Vec<String>,
     info: Option<CatalogInfo>,
@@ -107,7 +110,45 @@ struct TraitView<'a> {
 
 fn trait_view<'a>(t: &'a Trait, attributes: &Attributes) -> TraitView<'a> {
     let (hero_points, warnings) = t.hero_points(attributes);
-    TraitView { t, aps: t.aps_used(attributes), hero_points, warnings, info: catalog_info(t.data.kind, &t.data.name) }
+    let aps = t.aps_used(attributes);
+    let description = match (t.data.kind, catalog::power(&t.data.name)) {
+        (TraitKind::Power, Some(def)) => benchmark::describe_power(def, aps.max(0) as u32),
+        _ => vec![],
+    };
+    TraitView { t, aps, description, hero_points, warnings, info: catalog_info(t.data.kind, &t.data.name) }
+}
+
+/// An Attribute or Wealth input with its value and real-world meaning.
+#[derive(Serialize)]
+struct StatField {
+    field: &'static str,
+    label: String,
+    fc: u32,
+    aps: i32,
+    hint: String,
+}
+
+fn stat_fields(character: &Character) -> Vec<StatField> {
+    let stored = &character.data.attributes;
+    let attributes = Attributes::from(stored);
+    let mut fields: Vec<_> = ATTRIBUTE_FIELDS.iter()
+        .map(|&(field, a)| StatField {
+            field,
+            label: a.label(),
+            fc: a.factor_cost(),
+            aps: attributes.get(a) as i32,
+            hint: benchmark::describe_attribute(a, attributes.get(a)).unwrap_or_default(),
+        })
+        .collect();
+    let wealth = character.data.wealth.max(0);
+    fields.push(StatField {
+        field: "wealth",
+        label: "Wealth".to_owned(),
+        fc: catalog::WEALTH_FACTOR_COST,
+        aps: wealth,
+        hint: benchmark::describe_wealth(wealth as u32),
+    });
+    fields
 }
 
 /// A catalog entry for the "add" pickers.
@@ -167,14 +208,10 @@ fn insert_sheet(ctx: &mut Context, sheet: &CharacterSheet, lists_oob: bool) {
     for t in &sheet.traits {
         traits.entry(format!("{:?}", t.data.kind)).or_default().push(trait_view(t, &attributes));
     }
-    let attribute_fields: Vec<_> = ATTRIBUTE_FIELDS.iter()
-        .map(|(field, a)| HashMap::from([("field", field.to_string()), ("label", a.label()), ("fc", a.factor_cost().to_string())]))
-        .collect();
-
     ctx.insert("character", &sheet.character);
     ctx.insert("traits", &traits);
     ctx.insert("kinds", &KINDS);
-    ctx.insert("attribute_fields", &attribute_fields);
+    ctx.insert("stat_fields", &stat_fields(&sheet.character));
     ctx.insert("lists_oob", &lists_oob);
 }
 
@@ -415,4 +452,17 @@ pub async fn delete_trait(
     let (_, character) = owned_trait(&user, trait_id)?;
     Trait::delete(trait_id)?;
     trait_response(&data, ctx, character.id, None)
+}
+
+#[get("/{lang}/benchmarks")]
+pub async fn benchmarks(
+    data: web::Data<AppData>,
+    path: web::Path<String>,
+    id: Option<Identity>,
+    req: HttpRequest,
+) -> HandlerResult {
+    let lang = path.into_inner();
+    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
+    ctx.insert("benchmarks", &BENCHMARKS);
+    render(&data, "benchmarks.html", &ctx)
 }

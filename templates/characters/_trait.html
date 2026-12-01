@@ -21,6 +21,10 @@
                 aria-label="{{ fluent(key="remove", lang=lang) }} {{ t.name }}">&times;</button>
     </div>
 
+    {% if tv.description %}
+    <p class="small text-body-secondary mb-0">{{ tv.description | join(sep=" · ") }}</p>
+    {% endif %}
+
     <div class="row g-2 mt-1 align-items-end">
         {% if t.kind == "Power" or t.kind == "Skill" %}
         <div class="col-auto">

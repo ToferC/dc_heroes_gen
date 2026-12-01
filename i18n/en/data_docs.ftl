@@ -226,3 +226,16 @@ search-skill = Search skills…
 search-advantage = Search advantages…
 search-drawback = Search drawbacks…
 unknown-trait = Not in the rules catalog
+
+## Benchmarks
+benchmarks = AP Benchmarks
+benchmarks-intro = Each AP doubles the one before. Beyond 20 APs, values keep doubling.
+ap-equations = AP equations
+dark-mode = Toggle dark mode
+time = Time
+distance = Distance
+weight = Weight
+volume = Volume
+money = Money
+information = Information
+speed = Speed

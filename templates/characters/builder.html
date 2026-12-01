@@ -68,17 +68,17 @@
 
             <div class="tab-pane" id="tab-attributes" role="tabpanel">
                 <div class="row g-3">
-                    {% for a in attribute_fields %}
-                    <div class="col-4 col-md-2">
-                        <label class="form-label" for="{{ a.field }}">{{ a.label }} <span class="small text-body-secondary">{{ fluent(key="fc", lang=lang) }} {{ a.fc }}</span></label>
-                        <input class="form-control" id="{{ a.field }}" type="number" min="0" name="{{ a.field }}" value="{{ character.attributes[a.field] }}">
+                    {% for f in stat_fields %}
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <label class="form-label" for="{{ f.field }}">{% if f.field == "wealth" %}{{ fluent(key="wealth", lang=lang) }}{% else %}{{ f.label }}{% endif %}
+                            <span class="small text-body-secondary">{{ fluent(key="fc", lang=lang) }} {{ f.fc }}</span></label>
+                        <input class="form-control" id="{{ f.field }}" type="number" min="0" name="{{ f.field }}" value="{{ f.aps }}"
+                               aria-describedby="hint-{{ f.field }}">
+                        {% include "characters/_stat_hint.html" %}
                     </div>
                     {% endfor %}
-                    <div class="col-4 col-md-2">
-                        <label class="form-label" for="wealth">{{ fluent(key="wealth", lang=lang) }} <span class="small text-body-secondary">{{ fluent(key="fc", lang=lang) }} 2</span></label>
-                        <input class="form-control" id="wealth" type="number" min="0" name="wealth" value="{{ character.wealth }}">
-                    </div>
                 </div>
+                <p class="small mt-3 mb-0"><a href="/{{ lang }}/benchmarks">{{ fluent(key="benchmarks", lang=lang) }}</a></p>
             </div>
         </form>
 

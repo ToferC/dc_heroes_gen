@@ -43,6 +43,7 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(delete_user)
         .service(delete_user_handler)
         // characters
+        .service(benchmarks)
         .service(characters_index)
         .service(create_character)
         .service(edit_character)
