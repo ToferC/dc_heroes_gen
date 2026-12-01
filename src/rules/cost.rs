@@ -109,6 +109,13 @@ fn resolve(def: &TraitDef, pick: &Pick) -> Result<i32, String> {
     }
 }
 
+/// The value of a pick looked up in a catalog list.
+pub fn pick_value(pick: &Pick, find: fn(&str) -> Option<&'static TraitDef>) -> Result<i32, String> {
+    find(&pick.name)
+        .ok_or_else(|| format!("Unknown: {}", pick.name))
+        .and_then(|def| resolve(def, pick))
+}
+
 /// Resolves picks against a catalog list, collecting warnings for unknown or incomplete picks.
 pub(super) fn resolve_all<'a>(
     picks: &'a [Pick],
@@ -116,12 +123,7 @@ pub(super) fn resolve_all<'a>(
     warnings: &mut Vec<String>,
 ) -> Vec<(&'a Pick, i32)> {
     picks.iter()
-        .filter_map(|pick| {
-            let resolved = find(&pick.name)
-                .ok_or_else(|| format!("Unknown: {}", pick.name))
-                .and_then(|def| resolve(def, pick));
-            resolved.map_err(|w| warnings.push(w)).ok().map(|v| (pick, v))
-        })
+        .filter_map(|pick| pick_value(pick, find).map_err(|w| warnings.push(w)).ok().map(|v| (pick, v)))
         .collect()
 }
 

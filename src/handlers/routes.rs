@@ -41,5 +41,15 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(edit_user)
         .service(edit_user_post)
         .service(delete_user)
-        .service(delete_user_handler);
+        .service(delete_user_handler)
+        // characters
+        .service(characters_index)
+        .service(create_character)
+        .service(edit_character)
+        .service(view_character)
+        .service(update_character)
+        .service(delete_character)
+        .service(add_trait)
+        .service(update_trait)
+        .service(delete_trait);
 }

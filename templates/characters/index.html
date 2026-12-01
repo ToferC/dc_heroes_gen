@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% macro table(rows, lang, editable) %}
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead><tr>
+        <th>{{ fluent(key="character-name", lang=lang) }}</th>
+        <th>{{ fluent(key="alter-ego", lang=lang) }}</th>
+        <th class="text-end">{{ fluent(key="hero-points", lang=lang) }}</th>
+        <th></th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+        <td><a href="/{{ lang }}/character/{{ row.character.slug }}">{{ row.character.name }}</a></td>
+        <td>{{ row.character.alter_ego }}</td>
+        <td class="text-end{% if row.cost.remaining < 0 %} text-danger{% endif %}">{{ row.cost.spent }} / {{ row.cost.budget }}</td>
+        <td class="text-end">{% if editable %}<a class="btn btn-sm btn-outline-primary" href="/{{ lang }}/character/{{ row.character.slug }}/edit">{{ fluent(key="edit", lang=lang) }}</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endmacro table %}
+
+{% block content %}
+<div class="py-3">
+    <h1 class="h3">{{ fluent(key="characters", lang=lang) }}</h1>
+
+    {% if session_user %}
+    <form class="input-group my-3" method="post" action="/{{ lang }}/characters" style="max-width: 32rem">
+        <input class="form-control" name="name" required maxlength="128"
+               placeholder="{{ fluent(key="character-name", lang=lang) }}" aria-label="{{ fluent(key="character-name", lang=lang) }}">
+        <button class="btn btn-primary">{{ fluent(key="create-character", lang=lang) }}</button>
+    </form>
+
+    <h2 class="h5 mt-4">{{ fluent(key="my-characters", lang=lang) }}</h2>
+    {% if mine %}{{ self::table(rows=mine, lang=lang, editable=true) }}
+    {% else %}<p class="text-body-secondary">{{ fluent(key="no-characters", lang=lang) }}</p>{% endif %}
+    {% endif %}
+
+    <h2 class="h5 mt-4">{{ fluent(key="public-characters", lang=lang) }}</h2>
+    {% if public %}{{ self::table(rows=public, lang=lang, editable=false) }}
+    {% else %}<p class="text-body-secondary">{{ fluent(key="no-characters", lang=lang) }}</p>{% endif %}
+</div>
+{% endblock content %}

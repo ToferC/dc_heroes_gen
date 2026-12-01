@@ -7,7 +7,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
         <meta name="description" content={{ fluent(key="app-description", lang=lang )}}>
         <meta name="author" content="ToferC">
-        <meta property="og:title" content={{ fluent(key="app-mvp", lang=lang )}}>
+        <meta property="og:title" content={{ fluent(key="app-name", lang=lang )}}>
         <title>{{ fluent(key="app-name", lang=lang )}}</title>
     {% endblock title %}
 
@@ -352,6 +352,10 @@
           
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
               <ul class="navbar-nav mr-auto">
+
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/characters">{{ fluent(key="characters", lang=lang )}}</a>
+                </li>
 
                 <li class="nav-item">
                     <a class="nav-link" href="/{{ lang }}/about">{{ fluent(key="about", lang=lang )}}<span class="sr-only"></span></a>

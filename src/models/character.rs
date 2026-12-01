@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::database::connection;
 use crate::errors::CustomError;
 use crate::generate_unique_code;
-use crate::rules::catalog::DEFAULT_HERO_POINTS;
+use crate::rules::catalog::{self, DEFAULT_HERO_POINTS};
 use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostSheet, Pick};
 use crate::rules::gadget::GadgetDesign;
 use crate::schema::{characters, gadgets, traits};
@@ -66,9 +66,11 @@ pub struct CharacterData {
     pub personality: String,
     pub budget: i32,
     pub wealth: i32,
+    /// Parsed separately from forms (see `handlers::characters`).
     #[diesel(embed)]
-    #[serde(flatten)]
+    #[serde(skip_deserializing)]
     pub attributes: AttributeAps,
+    #[serde(default)]
     pub public: bool,
 }
 
@@ -241,11 +243,11 @@ impl TraitData {
         }
     }
 
-    fn pick(&self) -> Pick {
+    pub fn pick(&self) -> Pick {
         Pick { name: self.name.clone(), level: self.level.clone(), value: self.value }
     }
 
-    fn ability(&self, kind: AbilityKind) -> Ability {
+    pub fn ability(&self, kind: AbilityKind) -> Ability {
         Ability {
             kind,
             name: self.name.clone(),
@@ -271,6 +273,35 @@ pub struct Trait {
 }
 
 impl Trait {
+    /// APs the trait is used at: its Link Attribute's APs when linked.
+    pub fn aps_used(&self, attributes: &Attributes) -> i32 {
+        let d = &self.data;
+        let link = match d.kind {
+            TraitKind::Power => catalog::power(&d.name).and_then(|p| p.link),
+            TraitKind::Skill => catalog::skill(&d.name).map(|s| s.link),
+            _ => None,
+        };
+        match (d.linked, link) {
+            (true, Some(attribute)) => attributes.get(attribute) as i32,
+            _ => d.aps,
+        }
+    }
+
+    /// Hero Points for this trait alone (negative for Drawbacks), or why it can't be costed.
+    pub fn hero_points(&self, attributes: &Attributes) -> (Option<i32>, Vec<String>) {
+        let d = &self.data;
+        let mut warnings = vec![];
+        let hp = match d.kind {
+            TraitKind::Power | TraitKind::Skill => {
+                let kind = if d.kind == TraitKind::Power { AbilityKind::Power } else { AbilityKind::Skill };
+                cost::ability_cost(&d.ability(kind), Some(attributes), 0, &mut warnings)
+            }
+            TraitKind::Advantage => cost::pick_value(&d.pick(), catalog::advantage).map_err(|w| warnings.push(w)).ok(),
+            TraitKind::Drawback => cost::pick_value(&d.pick(), catalog::drawback).map_err(|w| warnings.push(w)).ok().map(|v| -v),
+        };
+        (hp, warnings)
+    }
+
     pub fn create(character_id: Uuid, data: &TraitData) -> Result<Self, CustomError> {
         let mut conn = connection()?;
         Ok(diesel::insert_into(traits::table)

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    /* Tab panes inside the details form */
+    .tab-content > form > .tab-pane { display: none; }
+    .tab-content > form > .tab-pane.active { display: block; }
+</style>
+
+<div class="py-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h1 class="h3 me-auto mb-0">{{ character.name }}</h1>
+        <a class="btn btn-sm btn-outline-primary" href="/{{ lang }}/character/{{ character.slug }}">{{ fluent(key="view-sheet", lang=lang) }}</a>
+        <form method="post" action="/{{ lang }}/character/{{ character.slug }}/delete"
+              onsubmit="return confirm('{{ fluent(key="delete-confirm", lang=lang) }}')">
+            <button class="btn btn-sm btn-outline-danger">{{ fluent(key="delete", lang=lang) }}</button>
+        </form>
+    </div>
+
+    {% include "characters/_budget.html" %}
+
+    <ul class="nav nav-tabs flex-nowrap overflow-x-auto" role="tablist">
+        {% set tabs = ["details", "attributes", "Power", "Skill", "Advantage", "Drawback"] %}
+        {% for tab in tabs %}
+        <li class="nav-item" role="presentation">
+            <button class="nav-link text-nowrap{% if loop.first %} active{% endif %}" data-bs-toggle="tab"
+                    data-bs-target="#tab-{{ tab }}" type="button" role="tab">{{ fluent(key="tab-" ~ tab | lower, lang=lang) }}</button>
+        </li>
+        {% endfor %}
+    </ul>
+
+    <div class="tab-content pt-3">
+        <form id="details" hx-post="/{{ lang }}/character/{{ character.slug }}"
+              hx-trigger="input delay:500ms" hx-target="#budget" hx-swap="outerHTML">
+            <div class="tab-pane active" id="tab-details" role="tabpanel">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="name">{{ fluent(key="character-name", lang=lang) }}</label>
+                        <input class="form-control" id="name" name="name" value="{{ character.name }}" required maxlength="128">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="alter_ego">{{ fluent(key="alter-ego", lang=lang) }}</label>
+                        <input class="form-control" id="alter_ego" name="alter_ego" value="{{ character.alter_ego }}" maxlength="128">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="motivation">{{ fluent(key="motivation", lang=lang) }}</label>
+                        <input class="form-control" id="motivation" name="motivation" value="{{ character.motivation }}" maxlength="128">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="budget-input">{{ fluent(key="base-budget", lang=lang) }}</label>
+                        <input class="form-control" id="budget-input" type="number" min="0" name="budget" value="{{ character.budget }}" placeholder="{{ default_budget }}">
+                    </div>
+                    <div class="col-6 col-md-3 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="public" name="public" value="true"{% if character.public %} checked{% endif %}>
+                            <label class="form-check-label" for="public">{{ fluent(key="public", lang=lang) }}</label>
+                        </div>
+                    </div>
+                    <p class="small text-body-secondary mb-0">{{ fluent(key="background-help", lang=lang) }}</p>
+                    {% for field in ["background", "description", "personality"] %}
+                    <div class="col-12">
+                        <label class="form-label" for="{{ field }}">{{ fluent(key=field, lang=lang) }}</label>
+                        <textarea class="form-control" id="{{ field }}" name="{{ field }}" rows="3">{{ character[field] }}</textarea>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="tab-pane" id="tab-attributes" role="tabpanel">
+                <div class="row g-3">
+                    {% for a in attribute_fields %}
+                    <div class="col-4 col-md-2">
+                        <label class="form-label" for="{{ a.field }}">{{ a.label }} <span class="small text-body-secondary">{{ fluent(key="fc", lang=lang) }} {{ a.fc }}</span></label>
+                        <input class="form-control" id="{{ a.field }}" type="number" min="0" name="{{ a.field }}" value="{{ character.attributes[a.field] }}">
+                    </div>
+                    {% endfor %}
+                    <div class="col-4 col-md-2">
+                        <label class="form-label" for="wealth">{{ fluent(key="wealth", lang=lang) }} <span class="small text-body-secondary">{{ fluent(key="fc", lang=lang) }} 2</span></label>
+                        <input class="form-control" id="wealth" type="number" min="0" name="wealth" value="{{ character.wealth }}">
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        {% for kind in kinds %}
+        <div class="tab-pane" id="tab-{{ kind }}" role="tabpanel">
+            <form class="input-group mb-3" hx-post="/{{ lang }}/character/{{ character.slug }}/traits"
+                  hx-target="#list-{{ kind }}" hx-swap="beforeend" hx-on::after-request="this.reset()">
+                <input type="hidden" name="kind" value="{{ kind }}">
+                <input class="form-control" name="name" list="catalog-{{ kind }}" required autocomplete="off"
+                       placeholder="{{ fluent(key="search-" ~ kind | lower, lang=lang) }}"
+                       aria-label="{{ fluent(key="search-" ~ kind | lower, lang=lang) }}">
+                <button class="btn btn-primary">{{ fluent(key="add", lang=lang) }}</button>
+            </form>
+            <datalist id="catalog-{{ kind }}">
+                {% for option in catalog[kind] %}<option value="{{ option.name }}">{{ option.detail }}</option>{% endfor %}
+            </datalist>
+            {% include "characters/_trait_list.html" %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock content %}

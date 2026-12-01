@@ -1,0 +1,3 @@
+<div id="list-{{ kind }}"{% if lists_oob %} hx-swap-oob="true"{% endif %}>
+    {% for tv in traits[kind] %}{% include "characters/_trait.html" %}{% endfor %}
+</div>

@@ -60,6 +60,29 @@ pub enum Range {
     Plus(u8),
 }
 
+impl Range {
+    /// As printed in the rules, e.g. "Self", "1 AP", "+5".
+    pub fn label(self) -> String {
+        match self {
+            Range::Normal => "Normal".into(),
+            Range::Personal => "Self".into(),
+            Range::Touch => "Touch".into(),
+            Range::Special => "Special".into(),
+            Range::Varies => "Varies".into(),
+            Range::Aps(1) => "1 AP".into(),
+            Range::Aps(n) => format!("{n} APs"),
+            Range::Plus(n) => format!("+{n}"),
+        }
+    }
+}
+
+impl Attribute {
+    /// Abbreviation as printed, e.g. "DEX".
+    pub fn label(self) -> String {
+        format!("{self:?}").to_uppercase()
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct PowerDef {
     pub name: &'static str,
