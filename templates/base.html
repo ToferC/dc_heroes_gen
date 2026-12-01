@@ -1,44 +1,83 @@
 <!DOCTYPE html>
 <html lang="{{ lang }}">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content={{ fluent(key="app-description", lang=lang )}}>
-    <meta name="author" content="ToferC">
-    <meta property="og:title" content={{ fluent(key="app-mvp", lang=lang )}}>
     
     {% block title %}
-        <title>{{ fluent(key="data-docs", lang=lang )}}</title>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+        <meta name="description" content={{ fluent(key="app-description", lang=lang )}}>
+        <meta name="author" content="ToferC">
+        <meta property="og:title" content={{ fluent(key="app-mvp", lang=lang )}}>
+        <title>{{ fluent(key="app-name", lang=lang )}}</title>
     {% endblock title %}
 
     {% block preload %}
-        <!-- Bootstrap core CSS -->
-        <link href="/static/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-        <!-- JqueryUI -->
-        <link href="/static/jquery-ui/jquery-ui.min.css" rel="stylesheet">
-    
-        <!-- JQuery -->
-        <script type="text/javascript" src="/static/jquery/js/jquery.min.js"></script>
-    
-        <script type="text/javascript" src="/static/jquery-ui/jquery-ui.min.js"></script>
-        <!-- Bootstrap tooltips -->
-        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.4/umd/popper.min.js"></script>
-        <!-- Bootstrap core JavaScript -->
-        <script type="text/javascript" src="/static/bootstrap/js/bootstrap.min.js"></script>
+
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/htmx/1.9.10/htmx.min.js" integrity="sha512-9qpauSP4+dDIldsrdNEZ2Z7JoyLZGfJsAP2wfXnc3drOh+5NXOBxjlq3sGXKdulmN9W+iwLxRt42zKMa8AHEeg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+            <!-- Bootstrap core CSS 
+            -->
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" integrity="sha512-b2QcS5SsA8tZodcDtGRELiGv5SaKSk1vDHDaQRda0htPYWZ6046lr3kJ5bAAQdpV2mmA/4v0wQF9MyU6/pDIAg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+        
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js" integrity="sha512-X/YkDZyjTf4wyc2Vy16YGCPHwAY8rZJY+POgokZjQB2mhIRFJCckEGc6YyX9eNsPfn0PzThEuNs+uaomE5CO6A==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+        
+        <!-- Font Awesome -->
+        <link
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+        rel="stylesheet"
+        />
+        <!-- Google Fonts -->
+        <link
+        href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap"
+        rel="stylesheet"
+        />
+        <!-- MDB -->
+        <link
+        href="https://cdnjs.cloudflare.com/ajax/libs/mdb-ui-kit/7.1.0/mdb.min.css"
+        rel="stylesheet"
+    />
     {% endblock preload %}
         
     {% block style %}
     <style>
+
+            :root {
+                color-scheme: light dark;
+            }
+
+            body {
+                background-color: light-dark(white, rgb(37, 37, 37));
+                color: light-dark(black, white);
+            }
+            
+
+            hr {
+                border-top-color: light-dark(black,white);
+                color: light-dark(black,#ffffff);
+                background: light-dark(black,white);
+                background-color: light-dark(black,white);
+            }
+
             a {
                 color: blue;
                 text-decoration: underline;
             }
 
+            .form-text {
+                color: light-dark(rgb(54, 53, 53), rgb(209, 206, 206));
+            }
+
+            .card {
+                color: light-dark(black, white);
+                background-color: light-dark(rgb(209, 208, 208), rgb(54, 54, 54));
+                border: 1px solid light-dark(rgb(47, 47, 47), rgb(200, 199, 199));
+                border-radius: 25px;
+            }
+
             .slider {
-            -webkit-appearance: none;
             width: 100%;
             height: 25px;
-            background: #d3d3d3;
+            background: light-dark(black, grey);
+            color: light-dark(black, white);
             outline: none;
             opacity: 0.7;
             -webkit-transition: .2s;
@@ -46,7 +85,7 @@
             }
 
             .slider:hover {
-            opacity: 1;
+                opacity: 1;
             }
 
             .slider::-webkit-slider-thumb {
@@ -71,22 +110,58 @@
             width: 100%;
             }
 
+            input[type="number"] {
+                width: 100%; 
+                box-sizing: border-box;
+                -webkit-box-sizing:border-box;
+                -moz-box-sizing: border-box;
+                background-color: light-dark(lightgray, rgb(49, 49, 49));
+                color: light-dark(black, white);
+           }
+
+           input[type="text"] {
+                width: 100%; 
+                box-sizing: border-box;
+                -webkit-box-sizing:border-box;
+                -moz-box-sizing: border-box;
+                background-color: light-dark(lightgray, rgb(49, 49, 49));
+                color: light-dark(black, white);
+            }
+
+            input::placeholder {
+                color: light-dark(black, white);
+            }
+
+            textarea {
+                background-color: light-dark(lightgray, rgb(49, 49, 49));
+                color: light-dark(black, white);
+            }
+
             td, th {
-            border: 1px solid #dddddd;
+            border: 1px solid light-dark(black, white);
             text-align: left;
             padding: 8px;
+            font-weight:bold;
+            }
+
+            td.text {
+            font-weight: normal;}
+
+
+            th.step, th.dice td.step td.dice {
+                width: 50%
             }
 
             tr:nth-child(even) {
-            background-color: #dddddd;
+            background-color: light-dark(#999, #444444);
             }
 
             pre code {
-            background-color: rgb(5, 0, 0);
-            border: 1px solid rgb(0, 0, 0);
-            color: rgb(30, 255, 0);
-            display: block;
-            padding: 20px;
+                background-color: light-dark(rgb(5, 0, 0), white);
+                border: 1px solid light-dark(rgb(0, 0, 0), white);
+                color: rgb(30, 255, 0);
+                display: block;
+                padding: 20px;
             }
 
             #cy {
@@ -95,12 +170,21 @@
             display: block;
             }
 
+            .btn {
+                margin-left: 8px;
+            }
+
             .btn-a11y .btn-primary {
-            background: #1b6ec2;
+                background: #1b6ec2;
+            }
+
+            .btn-positive {
+                background: #1bc231;
+                color: #ffffff;
             }
 
             .btn-a11y .btn-primary:hover, .btn-a11y .btn-primary:focus, .btn-a11y .btn-primary:active, .btn-a11y .btn-primary.active {
-            background: #FFF;
+            background: light-dark(#FFF, darkgray);
             color: #1b6ec2;
             border-color: #1b6ec2;
             }
@@ -116,7 +200,7 @@
             border: 1px solid #999;
             }
 
-            .btn-a11y .btn-default:hover, .btn-a11y .btn-default:focus, .btn-a11y .btn-default:active, .btn-a11y .btn-default.active {
+            .btn .btn-a11y .btn-default:hover, .btn-a11y .btn-default:focus, .btn-a11y .btn-default:active, .btn-a11y .btn-default.active {
             background: #EEE;
             border-color: #CCC;
             }
@@ -160,12 +244,12 @@
 
             .btn-a11y .btn-warning {
             background-color: #f4d03f;
-            color: #000;
+            color: #f0e5e5;
             border: 1px solid #999;
             }
 
             .btn-a11y .btn-warning:visited {
-            color: #000;
+            color: #e6dada;
             }
 
             .btn-a11y .btn-warning:hover, .btn-a11y .btn-warning:focus, .btn-a11y .btn-warning:active, .btn-a11y .btn-warning.active {
@@ -182,12 +266,12 @@
 
             .btn-a11y .btn-info {
             background-color: #8cd2e7;
-            color: #000;
+            color: #7a7a7a;
             border: 1px solid #999;
             }
 
             .btn-a11y .btn-info:visited {
-            color: #000;
+            color: #7f7e7e;
             }
 
             .btn-a11y .btn-info:hover, .btn-a11y .btn-info:focus, .btn-a11y .btn-info:active, .btn-a11y .btn-info.active {
@@ -217,6 +301,12 @@
             .btn-a11y .btn-link.disabled {
             color: #606060;
             text-decoration: none;
+            }
+
+            .navbar-toggler {
+                border-color: white;
+                background-color: gray;
+                color: white;
             }
 
             .iframe-container {
@@ -253,52 +343,49 @@
 
 <body>
     <br>
-    <div class="container-fluid">
-        <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-            <a class="navbar-brand" href="/{{ lang }}">{{ fluent(key="data-docs", lang=lang )}}</a>
-            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-              <span class="navbar-toggler-icon"></span>
+    <nav class="navbar navbar-inverse navbar-expand-lg navbar-dark bg-dark">
+            <div class="container-fluid">
+            <a class="navbar-brand" href="/{{ lang }}">{{ fluent(key="app-name", lang=lang )}}</a>
+            <button class="navbar-toggler ml-auto" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+              <i class="fas fa-bars"></i>
             </button>
           
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
               <ul class="navbar-nav mr-auto">
 
-                <li class="nav-item active">
-                    <a class="nav-link" href="/{{ lang }}/about">{{ fluent(key="about", lang=lang )}}<span class="sr-only">(current)</span></a>
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/about">{{ fluent(key="about", lang=lang )}}<span class="sr-only"></span></a>
                 </li>
 
                 {% if session_user != "" %}
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle active" href="#" id="userNavbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <a class="nav-link dropdown-toggle" href="#" id="userNavbarDropdown" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                       {{ session_user }}
                     </a>
                     <div class="dropdown-menu" aria-labelledby="userNavbarDropdown">
                       <a class="dropdown-item" href="/{{ lang }}/user/{{ session_user }}">{{ fluent(key="profile", lang=lang )}}</a>
                       <a class="dropdown-item" href="/{{ lang }}/log_out">{{ fluent(key="logout", lang=lang )}}</a>
                       <div class="dropdown-divider"></div>
-                      {% if role == "admin" %}
+                      {% if role == "Admin" %}
                       <a class="dropdown-item" href="/{{ lang }}/user_index">{{ fluent(key="user-index", lang=lang )}}</a>
                       {% endif %}
                     </div>
                 </li>
                 {% else %}
-                <li class="nav-item active">
-                    <a class="nav-link" href="/{{ lang }}/log_in">{{ fluent(key="login", lang=lang )}}<span class="sr-only">(current)</span></a>
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/log_in">{{ fluent(key="login", lang=lang )}}<span class="sr-only"></span></a>
                 </li>
                 
-                <li class="nav-item active">
-                    <a class="nav-link" href="/{{ lang }}/register">{{ fluent(key="register", lang=lang )}}<span class="sr-only">(current)</span></a>
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/register">{{ fluent(key="register", lang=lang )}}<span class="sr-only"></span></a>
                 </li>
                 
                 {% endif %}
             </ul>
+
             <a class="btn btn-dark" href="/toggle_language{{ path }}">{{ fluent(key="language-toggle", lang=lang ) }}</a>
-            <!--
-                <form class="form-inline my-2 my-lg-0">
-                    <input class="form-control mr-sm-2" type="search" placeholder="Under Construction" aria-label="Search">
-                    <button class="btn btn-outline-success my-2 my-sm-0" type="submit">Search</button>
-                </form>
-            -->
+            
+            
             </div>
           </nav>
     </div>
@@ -306,9 +393,11 @@
     <div class="container">
 
     <div class="row">
+
+        <div id="main-body">
             {% block content %}
             {% endblock content %}
-    </div>
+        </div>
         
         {% block footer %}
             <div class="row">
@@ -318,13 +407,14 @@
                     <hr>
                     
                     <p>{{ fluent(key="footer-1", lang=lang )}}</p>
-                    <p>{{ fluent(key="available-licence", lang=lang )}} <a href="https://github.com/ToferC/intersections">{{ fluent(key="intersections", lang=lang )}}</a></p>
+                    <p>{{ fluent(key="available-licence", lang=lang )}} <a href="https://github.com/ToferC/dc_heroes_gen">{{ fluent(key="app-name", lang=lang )}}</a></p>
                         <p>{{ fluent(key="developed-by", lang=lang )}}</p>
                 </div>
 
             </div>
         {% endblock footer %}
     </div>
+</div>
 
     {% block scripts %}
     {% endblock scripts %}

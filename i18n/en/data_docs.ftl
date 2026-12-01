@@ -1,12 +1,11 @@
 hello-world = Hello World
-welcome-to = Welcome to Rust-Actix Web Starter
+welcome-to = Welcome to the DC Heroes Character Generator
 
 ## General Section
 
-data-docs = Rust-Actix Web Starter
--app-name = Rust-Actix Web Starter
-app-description = { -app-name } is a learning project and experiment in constructing organizational documents as native data structures.
-app-mvp = Rust-Actix Web Starter MVP
+app-name = DC Heroes Character Generator
+-app-name-extra = DC Heroes Character Generator
+app-description = { -app-name-extra } builds and costs characters for the DC Heroes RPG, 3rd edition.
 -user-support-email = usersupport@intersectional-data.ca
 
 ## Base & Navbar
@@ -18,11 +17,16 @@ logout = Logout
 user-index = User Index
 login = Log in
 register = Register
+create-character = Create a Character
 
 ## Footer
-footer-1 = Please note that this work is a learning project and experiment in using work documentation as native data.
-available-licence = The Rust-Actix Web Starter project is available on GitHub under an MIT licence here:
-developed-by = Developed by ToferC 2023
+footer-1 = This is a fan project. DC Heroes is a trademark of its respective owners; no claim is made on any DC Heroes material.
+available-licence = The { -app-name-extra } project is available on GitHub under an MIT licence here:
+developed-by = Developed by ToferC 2026
+
+## Index
+view = View
+search-results-for = Search Results for
 
 ## Login Page
 email-address = Email address
@@ -32,9 +36,10 @@ password = Password
 password-placeholder = Your password...
 password-helper = Your password (at least 12 characters long).
 forgot-password = I forgot my password
+login-need-explanation = Here is how you log in
 
 ## Register Page
-register-to-app = Register to { -app-name }
+register-to-app = Register to { -app-name-extra }
 why-register = You need to register an account to create and manage documents.
 register-email-helper = Enter the email address you want to use to log in.
 user-name = User name
@@ -74,6 +79,7 @@ send-reset-email = Send Password Reset Email
 ## User
 
 ## User Page
+my-characters = My Characters
 user-profile-for = User profile for:
 user-details = User details and account management.
 account-options = Account Options
@@ -125,12 +131,14 @@ communities = Communities
 
 ## User Index
 user = User
-active-users = Active users on { -app-name }
+active-users = Active users on { -app-name-extra }
 email = Email
 role = Role
 link = Link
+delete-button = Delete
 
 ## Email Verification
+hello = Hello and welcome to the DC Heroes Character Generator
 email-registered-with = Your email address has been registered with
 registered-in-error = If you think this is an error, please contact { -user-support-email }.
 register-instructions = If this is you, and you would like to verify your account, please enter the code below on
@@ -139,9 +147,10 @@ your-code = Your code is:
 time-limit = You have 60 minutes to enter this code to verify your account. If you need to, you can
 request-another-code = request another code
 thank-you = Thank you,
+user-support-signature = usersupport@intersectional-data.ca
 
 ## Password reset request
-password-reset-received = We received a request to reset your password on { -app-name }. If you think this is an error, please contact { -user-support-email }.
+password-reset-received = We received a request to reset your password on { -app-name-extra }. If you think this is an error, please contact { -user-support-email }.
 if-you-instructions = If this was you, You can reset your password through the following link.
 from-login-screen = from the log in screen.
 

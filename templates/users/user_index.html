@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 
 {% block title %}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content={{ fluent(key="app-description", lang=lang )}}>
+    <meta name="author" content="ToferC">
+    <meta property="og:title" content={{ fluent(key="app-mvp", lang=lang )}}>
     <title>{{ fluent(key="user-index", lang=lang )}}</title>
 {% endblock title %}
 
@@ -26,7 +31,7 @@
                     <td>{{ user.email }}</td>
                     <td>{{ user.role }}</td>
                     <td><a href="/{{ lang }}/user/{{ user.slug }}">{{ fluent(key="link", lang=lang )}}</a></td>
-                    <td><a style="color:red" href="/{{ lang }}/delete_user/{{ user.id }}">{{ fluent(key="delete-button", lang=lang )}}</a></td>
+                    <td><a style="color:red" href="/{{ lang }}/delete_user/{{ user.slug }}">{{ fluent(key="delete-button", lang=lang )}}</a></td>
                 </tr>
                         
                 {% endfor %}

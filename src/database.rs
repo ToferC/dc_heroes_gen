@@ -1,12 +1,10 @@
-use crate::{errors::CustomError, models::InsertableCreature};
-use chrono::Duration;
+use crate::errors::CustomError;
 use diesel::pg::PgConnection;
 use diesel::r2d2::ConnectionManager;
 use lazy_static::lazy_static;
 use r2d2;
 use std::env;
 use crate::models::{User, UserData};
-use uuid::Uuid;
 
 use diesel_migrations::{embed_migrations, EmbeddedMigrations, MigrationHarness};
 
@@ -49,7 +47,7 @@ pub fn init() {
                 email: admin_email.trim().to_owned(),
                 password: admin_pwd.trim().to_owned(),
                 validated: true,
-                role: "admin".to_owned(),
+                role: crate::models::UserRole::Admin,
             };
         
             let admin = User::create(admin_data)
@@ -57,22 +55,28 @@ pub fn init() {
         
             println!("Admin created: {:?}", &admin);
 
-            // Create user and pre-populate to-dos
-
-            let user_data = UserData {
-                user_name: "Some Person".to_owned(),
-                email: "someone@email.com".to_owned(),
-                password: "WOOLYHIPPOSOUNDFILE".to_owned(),
-                validated: true,
-                role: "user".to_owned(),
+            let environment = env::var("ENVIRONMENT");
+            
+            let environment = match environment {
+                Ok(v) => v,
+                Err(_) => String::from("test"),
             };
-        
-            let user = User::create(user_data)
-                .expect("Unable to create user");
-        
-            println!("User created: {:?}", &admin);
 
-            let r = pre_populate_creatures(user.id);
+            if environment != "production" {
+                // Create a demo user on non-production environments
+                let user_data = UserData {
+                    user_name: "Some Person".to_owned(),
+                    email: "someone@email.com".to_owned(),
+                    password: "WOOLYHIPPOSOUNDFILE".to_owned(),
+                    validated: true,
+                    role: crate::models::UserRole::User,
+                };
+            
+                let user = User::create(user_data)
+                    .expect("Unable to create user");
+
+                println!("User created: {:?}", &user);
+            }
         }
     }
 }
@@ -80,10 +84,4 @@ pub fn init() {
 pub fn connection() -> Result<DbConnection, CustomError> {
     POOL.get()
         .map_err(|e| CustomError::new(500, format!("Failed getting DB connection: {}", e)))
-}
-
-pub fn pre_populate_creatures(user_id: Uuid) -> Result<(), CustomError> {
-    
-
-    Ok(())
 }

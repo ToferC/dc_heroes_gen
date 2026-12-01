@@ -9,10 +9,10 @@ use actix_web::cookie::Key;
 use actix_web_static_files;
 use sendgrid::SGClient;
 
-use web_starter::APP_NAME;
-use web_starter::handlers;
-use web_starter::AppData;
-use web_starter::database;
+use dc_heroes_gen::APP_NAME;
+use dc_heroes_gen::handlers;
+use dc_heroes_gen::AppData;
+use dc_heroes_gen::database;
 
 use fluent_templates::{FluentLoader, static_loader};
 // https://lib.rs/crates/fluent-templates
@@ -70,7 +70,6 @@ async fn main() -> std::io::Result<()> {
             "templates/**/*").unwrap();
 
         tera.register_filter("snake_case", snake_case);
-        tera.full_reload().expect("Error running auto-reload with Tera");
         tera.register_function("fluent", FluentLoader::new(&*LOCALES));
 
         // mail client

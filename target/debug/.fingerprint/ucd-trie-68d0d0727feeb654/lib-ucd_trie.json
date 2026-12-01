@@ -1,1 +1,0 @@
-{"rustc":13976775244188850736,"features":"[\"std\"]","declared_features":"[\"default\", \"std\"]","target":11736305417122085836,"profile":7750172969620843481,"path":10566428272679389823,"deps":[],"local":[{"CheckDepInfo":{"dep_info":"debug/.fingerprint/ucd-trie-68d0d0727feeb654/dep-lib-ucd_trie","checksum":false}}],"rustflags":[],"config":9396254390672932401,"compile_kind":0}

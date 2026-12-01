@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 
 {% block title %}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content={{ fluent(key="app-description", lang=lang )}}>
+    <meta name="author" content="ToferC">
+    <meta property="og:title" content={{ fluent(key="app-mvp", lang=lang )}}>
     <title>{{ fluent(key="user-profile-for", lang=lang )}} {{ user.user_name }}</title>
 {% endblock title %}
 
@@ -15,9 +20,11 @@
     
                 <p>{{ user.email }}</p>
 
+                <p>{{ user.role }}</p>
+
                 <h2>{{ fluent(key="account-options", lang=lang )}}</h2>
                 <p>
-                    {% if role == "admin" %}
+                    {% if role == "Admin" %}
                     <a class="btn btn-dark" href="/{{ lang }}/admin_edit_user/{{ user.slug }}">{{ fluent(key="edit-as-admin", lang=lang )}}</a>
                     {% else %}
                     <a class="btn btn-dark" href="/{{ lang }}/edit_user/{{ user.slug }}">{{ fluent(key="change-username-email", lang=lang )}}</a>
@@ -29,14 +36,13 @@
         </div>
         <br>
 
-        <h2>Add Documents and Work here</h2>
+        <h2>{{ fluent(key="my-characters", lang=lang) }}</h2>
 
         <br>
         {% if user.validated %}
-            <p>VALIDATED - Add Document Button</p>
         {% else %}
             <p><strong>{{ fluent(key="must-verify", lang=lang )}}</strong></p>
-            <a class="btn btn-dark" href="/{{ lang }}/resend_email_verification">{{ fluent(key="send-email-verification", lang=lang )}}</a>
+            <a class="btn btn-info" href="/{{ lang }}/resend_email_verification">{{ fluent(key="send-email-verification", lang=lang )}}</a>
         {% endif %}
 
     </div>

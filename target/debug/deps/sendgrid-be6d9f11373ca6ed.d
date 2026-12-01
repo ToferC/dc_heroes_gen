@@ -1,9 +1,0 @@
-/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/sendgrid-be6d9f11373ca6ed.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/client.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/error.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/mail.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/v3.rs
-
-/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libsendgrid-be6d9f11373ca6ed.rmeta: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/client.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/error.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/mail.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/v3.rs
-
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/lib.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/client.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/error.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/mail.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sendgrid-0.19.2/src/v3.rs:

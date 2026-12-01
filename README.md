@@ -1,30 +1,26 @@
-# Web Starter Rust
+# DC Heroes Character Generator
 
-This repo is a starter app for my Web-dev. I've probably built something similar about six times, so hopefully this forestalls a 7th.
+Build, cost and validate characters for the DC Heroes RPG, 3rd edition. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
-- [x] Actix-Web w/ async
-- [x] Tera for templates
-- [x] Diesel accessing Postgresql DB
-- [x] User models
-- [x] Automated Admin Generation
-- [x] Authentication and sign-in
-- [x] Email verification and reset password
-- [x] Static files
-- [x] Fluent integration for i18n
-
-## Dependencies
-* Diesel-cli
+- Actix-web, Tera templates, htmx
+- Diesel + PostgreSQL
+- Authentication, email verification, password reset (SendGrid)
+- Fluent i18n (en/fr)
 
 ## Setup
-* Clone the repository
-* Create `.env` file with the following environmental variables:
-    * COOKIE_SECRET_KEY=MINIMUM32CHARACTERS
-    * DATABASE_URL
-    * SENDGRID_API_KEY=YOUR_API_KEY
-    * ADMIN_NAME="YOUR NAME"
-    * ADMIN_EMAIL=your@email.com
-    * ADMIN_PASSWORD=MINIMUM12CHARACTERS
-    * ENVIRONMENT=test
-* Change APP_NAME const in lib.rs to your app
-* `diesel migration run`
-* `cargo run`
+
+1. Install `diesel_cli` (`cargo install diesel_cli --no-default-features --features postgres`) and `libpq-dev`.
+2. Copy `.env.example` to `.env` and fill in:
+   - `COOKIE_SECRET_KEY` (64+ characters)
+   - `DATABASE_URL`
+   - `SENDGRID_API_KEY`
+   - `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters)
+   - `ENVIRONMENT=test`
+3. `cargo run` — migrations run on startup; the app serves on `127.0.0.1:8080`.
+
+## Docker
+
+```sh
+docker compose up -d db
+docker compose up --build
+```
