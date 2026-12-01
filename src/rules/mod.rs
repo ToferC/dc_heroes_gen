@@ -1,3 +1,4 @@
 //! Pure DC Heroes 3e rules: no database or web dependencies.
 
 pub mod ap;
+pub mod catalog;
