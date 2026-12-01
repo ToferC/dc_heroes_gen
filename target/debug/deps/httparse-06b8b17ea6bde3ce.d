@@ -1,0 +1,9 @@
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/httparse-06b8b17ea6bde3ce.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/iter.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/macros.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/simd/mod.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/simd/fallback.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libhttparse-06b8b17ea6bde3ce.rmeta: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/iter.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/macros.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/simd/mod.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/simd/fallback.rs
+
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/lib.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/iter.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/macros.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/simd/mod.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/httparse-1.6.0/src/simd/fallback.rs:

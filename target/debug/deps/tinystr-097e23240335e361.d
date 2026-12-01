@@ -1,0 +1,10 @@
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/tinystr-097e23240335e361.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/helpers.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr16.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr4.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr8.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystrauto.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libtinystr-097e23240335e361.rmeta: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/helpers.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr16.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr4.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr8.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystrauto.rs
+
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/lib.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/helpers.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr16.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr4.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystr8.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tinystr-0.3.4/src/tinystrauto.rs:

@@ -1,0 +1,9 @@
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/proc_macro_hack-456b246cd2157671.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/quote.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/error.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/iter.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/parse.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libproc_macro_hack-456b246cd2157671.dylib: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/quote.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/error.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/iter.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/parse.rs
+
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/lib.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/quote.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/error.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/iter.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proc-macro-hack-0.5.19/src/parse.rs:

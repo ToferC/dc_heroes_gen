@@ -1,0 +1,2 @@
+cargo:rustc-env=TYPENUM_BUILD_CONSTS=/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/build/typenum-f78af17e28d93946/out/consts.rs
+cargo:rustc-env=TYPENUM_BUILD_OP=/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/build/typenum-f78af17e28d93946/out/op.rs

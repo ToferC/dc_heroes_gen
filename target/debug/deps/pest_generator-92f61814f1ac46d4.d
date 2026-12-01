@@ -1,0 +1,10 @@
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/pest_generator-92f61814f1ac46d4.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/macros.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/docs.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/generator.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libpest_generator-92f61814f1ac46d4.rlib: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/macros.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/docs.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/generator.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libpest_generator-92f61814f1ac46d4.rmeta: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/macros.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/docs.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/generator.rs
+
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/lib.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/macros.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/docs.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.7.5/src/generator.rs:

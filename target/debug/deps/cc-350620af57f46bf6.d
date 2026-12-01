@@ -1,0 +1,10 @@
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/cc-350620af57f46bf6.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/os_pipe.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/os_pipe/unix.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/windows_registry.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libcc-350620af57f46bf6.rlib: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/os_pipe.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/os_pipe/unix.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/windows_registry.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libcc-350620af57f46bf6.rmeta: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/os_pipe.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/os_pipe/unix.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/windows_registry.rs
+
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/lib.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/os_pipe.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/os_pipe/unix.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cc-1.0.83/src/windows_registry.rs:

@@ -1,0 +1,10 @@
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/thread_local-dd339934d5c9b69b.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/cached.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/thread_id.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/unreachable.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libthread_local-dd339934d5c9b69b.rlib: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/cached.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/thread_id.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/unreachable.rs
+
+/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libthread_local-dd339934d5c9b69b.rmeta: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/cached.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/thread_id.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/unreachable.rs
+
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/lib.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/cached.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/thread_id.rs:
+/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thread_local-1.1.4/src/unreachable.rs:
