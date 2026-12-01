@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS traits;
+DROP TYPE IF EXISTS trait_kinds;
+DROP TABLE IF EXISTS characters;

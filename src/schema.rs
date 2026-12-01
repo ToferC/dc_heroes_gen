@@ -4,6 +4,38 @@ pub mod sql_types {
     #[derive(diesel::query_builder::QueryId, diesel::sql_types::SqlType)]
     #[diesel(postgres_type(name = "user_roles"))]
     pub struct UserRoles;
+
+    #[derive(diesel::query_builder::QueryId, diesel::sql_types::SqlType)]
+    #[diesel(postgres_type(name = "trait_kinds"))]
+    pub struct TraitKinds;
+}
+
+diesel::table! {
+    characters (id) {
+        id -> Uuid,
+        owner_id -> Uuid,
+        slug -> Varchar,
+        name -> Varchar,
+        alter_ego -> Varchar,
+        motivation -> Varchar,
+        background -> Text,
+        description -> Text,
+        personality -> Text,
+        budget -> Int4,
+        wealth -> Int4,
+        dexterity -> Int4,
+        strength -> Int4,
+        body -> Int4,
+        intelligence -> Int4,
+        will -> Int4,
+        mind -> Int4,
+        influence -> Int4,
+        aura -> Int4,
+        spirit -> Int4,
+        public -> Bool,
+        created_at -> Timestamp,
+        updated_at -> Timestamp,
+    }
 }
 
 diesel::table! {
@@ -41,7 +73,32 @@ diesel::table! {
     }
 }
 
+diesel::table! {
+    use diesel::sql_types::*;
+    use super::sql_types::TraitKinds;
+
+    traits (id) {
+        id -> Uuid,
+        character_id -> Uuid,
+        kind -> TraitKinds,
+        name -> Varchar,
+        aps -> Int4,
+        linked -> Bool,
+        level -> Nullable<Varchar>,
+        value -> Nullable<Int4>,
+        modifiers -> Jsonb,
+        notes -> Text,
+        created_at -> Timestamp,
+        updated_at -> Timestamp,
+    }
+}
+
+diesel::joinable!(characters -> users (owner_id));
+diesel::joinable!(traits -> characters (character_id));
+
 diesel::allow_tables_to_appear_in_same_query!(
+    characters,
+    traits,
     email_verification_code,
     password_reset_token,
     users,

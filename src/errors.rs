@@ -33,7 +33,7 @@ impl From<DieselError> for CustomError {
                 CustomError::new(409, err.message().to_string())
             },
             DieselError::NotFound => {
-                CustomError::new(408, "Record not found".to_string())
+                CustomError::new(404, "Record not found".to_string())
             }
             err => CustomError::new(500, format!("Unknown Diesel Error: {}", err)),
         }
@@ -54,7 +54,7 @@ impl ResponseError for CustomError {
             406 => {
                 return HttpResponse::Found().append_header(("Location","/not_authorized")).finish()
             },
-            408 => {
+            404 => {
                 return HttpResponse::Found().append_header(("Location","/not_found")).finish()
             },
             409 => {

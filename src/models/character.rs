@@ -1,0 +1,385 @@
+use chrono::NaiveDateTime;
+use diesel::deserialize::{self, FromSql, FromSqlRow};
+use diesel::expression::AsExpression;
+use diesel::pg::{Pg, PgValue};
+use diesel::prelude::*;
+use diesel::serialize::{self, Output, ToSql};
+use diesel::sql_types::Jsonb;
+use diesel_derive_enum::DbEnum;
+use inflector::Inflector;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::database::connection;
+use crate::errors::CustomError;
+use crate::generate_unique_code;
+use crate::rules::catalog::DEFAULT_HERO_POINTS;
+use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostSheet, Pick};
+use crate::schema::{characters, traits};
+
+/// The nine Attributes as stored (APs).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = characters)]
+pub struct AttributeAps {
+    pub dexterity: i32, pub strength: i32, pub body: i32,
+    pub intelligence: i32, pub will: i32, pub mind: i32,
+    pub influence: i32, pub aura: i32, pub spirit: i32,
+}
+
+impl Default for AttributeAps {
+    fn default() -> Self {
+        AttributeAps {
+            dexterity: 2, strength: 2, body: 2,
+            intelligence: 2, will: 2, mind: 2,
+            influence: 2, aura: 2, spirit: 2,
+        }
+    }
+}
+
+/// APs are never negative; the database enforces it, this keeps the conversion total.
+fn aps(value: i32) -> u32 {
+    u32::try_from(value).unwrap_or(0)
+}
+
+impl From<&AttributeAps> for Attributes {
+    fn from(a: &AttributeAps) -> Self {
+        Attributes {
+            dex: aps(a.dexterity), str: aps(a.strength), body: aps(a.body),
+            int: aps(a.intelligence), will: aps(a.will), mind: aps(a.mind),
+            infl: aps(a.influence), aura: aps(a.aura), spirit: aps(a.spirit),
+        }
+    }
+}
+
+/// The fields a player edits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = characters)]
+pub struct CharacterData {
+    pub name: String,
+    pub alter_ego: String,
+    pub motivation: String,
+    pub background: String,
+    pub description: String,
+    pub personality: String,
+    pub budget: i32,
+    pub wealth: i32,
+    #[diesel(embed)]
+    #[serde(flatten)]
+    pub attributes: AttributeAps,
+    pub public: bool,
+}
+
+impl CharacterData {
+    pub fn new(name: &str) -> Self {
+        CharacterData {
+            name: name.trim().to_owned(),
+            alter_ego: String::new(),
+            motivation: String::new(),
+            background: String::new(),
+            description: String::new(),
+            personality: String::new(),
+            budget: DEFAULT_HERO_POINTS as i32,
+            wealth: 0,
+            attributes: AttributeAps::default(),
+            public: false,
+        }
+    }
+
+    /// Background, Description and Personality written.
+    fn background_elements(&self) -> u32 {
+        [&self.background, &self.description, &self.personality]
+            .iter()
+            .filter(|text| !text.trim().is_empty())
+            .count() as u32
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Queryable, Selectable, Identifiable)]
+#[diesel(table_name = characters)]
+pub struct Character {
+    pub id: Uuid,
+    pub owner_id: Uuid,
+    pub slug: String,
+    #[diesel(embed)]
+    #[serde(flatten)]
+    pub data: CharacterData,
+    pub created_at: NaiveDateTime,
+    pub updated_at: NaiveDateTime,
+}
+
+impl Character {
+    pub fn create(owner_id: Uuid, data: &CharacterData) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        let slug = Self::unique_slug(&mut conn, &data.name)?;
+        Ok(diesel::insert_into(characters::table)
+            .values((characters::owner_id.eq(owner_id), characters::slug.eq(slug), data))
+            .returning(Character::as_returning())
+            .get_result(&mut conn)?)
+    }
+
+    /// Snake-cased name, with a random suffix if already taken.
+    fn unique_slug(conn: &mut PgConnection, name: &str) -> Result<String, CustomError> {
+        let slug = name.to_snake_case();
+        let taken: i64 = characters::table
+            .filter(characters::slug.eq(&slug))
+            .count()
+            .get_result(conn)?;
+        Ok(match taken {
+            0 => slug,
+            _ => format!("{}_{}", slug, generate_unique_code(6, false).to_lowercase()),
+        })
+    }
+
+    pub fn get_by_id(id: Uuid) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(characters::table.find(id).select(Character::as_select()).first(&mut conn)?)
+    }
+
+    pub fn get_by_slug(slug: &str) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(characters::table
+            .filter(characters::slug.eq(slug))
+            .select(Character::as_select())
+            .first(&mut conn)?)
+    }
+
+    pub fn for_owner(owner_id: Uuid) -> Result<Vec<Self>, CustomError> {
+        let mut conn = connection()?;
+        Ok(characters::table
+            .filter(characters::owner_id.eq(owner_id))
+            .order(characters::name.asc())
+            .select(Character::as_select())
+            .load(&mut conn)?)
+    }
+
+    pub fn public() -> Result<Vec<Self>, CustomError> {
+        let mut conn = connection()?;
+        Ok(characters::table
+            .filter(characters::public.eq(true))
+            .order(characters::name.asc())
+            .select(Character::as_select())
+            .load(&mut conn)?)
+    }
+
+    pub fn update(id: Uuid, data: &CharacterData) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::update(characters::table.find(id))
+            .set((data, characters::updated_at.eq(diesel::dsl::now)))
+            .returning(Character::as_returning())
+            .get_result(&mut conn)?)
+    }
+
+    pub fn delete(id: Uuid) -> Result<usize, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::delete(characters::table.find(id)).execute(&mut conn)?)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, DbEnum, Serialize, Deserialize)]
+#[ExistingTypePath = "crate::schema::sql_types::TraitKinds"]
+pub enum TraitKind {
+    Power,
+    Skill,
+    Advantage,
+    Drawback,
+}
+
+/// A Power's bonuses and limitations, stored as JSONB.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, AsExpression, FromSqlRow)]
+#[diesel(sql_type = Jsonb)]
+#[serde(transparent)]
+pub struct Modifiers(pub Vec<Pick>);
+
+impl FromSql<Jsonb, Pg> for Modifiers {
+    fn from_sql(bytes: PgValue<'_>) -> deserialize::Result<Self> {
+        let value = <serde_json::Value as FromSql<Jsonb, Pg>>::from_sql(bytes)?;
+        Ok(serde_json::from_value(value)?)
+    }
+}
+
+impl ToSql<Jsonb, Pg> for Modifiers {
+    fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Pg>) -> serialize::Result {
+        let value = serde_json::to_value(self)?;
+        <serde_json::Value as ToSql<Jsonb, Pg>>::to_sql(&value, &mut out.reborrow())
+    }
+}
+
+/// The fields a player edits on a Power, Skill, Advantage or Drawback.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
+#[diesel(table_name = traits)]
+#[diesel(treat_none_as_null = true)]
+pub struct TraitData {
+    pub kind: TraitKind,
+    pub name: String,
+    pub aps: i32,
+    pub linked: bool,
+    pub level: Option<String>,
+    pub value: Option<i32>,
+    pub modifiers: Modifiers,
+    pub notes: String,
+}
+
+impl TraitData {
+    pub fn new(kind: TraitKind, name: &str) -> Self {
+        TraitData {
+            kind,
+            name: name.to_owned(),
+            aps: 0,
+            linked: false,
+            level: None,
+            value: None,
+            modifiers: Modifiers::default(),
+            notes: String::new(),
+        }
+    }
+
+    fn pick(&self) -> Pick {
+        Pick { name: self.name.clone(), level: self.level.clone(), value: self.value }
+    }
+
+    fn ability(&self, kind: AbilityKind) -> Ability {
+        Ability {
+            kind,
+            name: self.name.clone(),
+            aps: aps(self.aps),
+            linked: self.linked,
+            modifiers: self.modifiers.0.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Queryable, Selectable, Identifiable, Associations)]
+#[diesel(table_name = traits)]
+#[diesel(belongs_to(Character))]
+pub struct Trait {
+    pub id: Uuid,
+    pub character_id: Uuid,
+    #[diesel(embed)]
+    #[serde(flatten)]
+    pub data: TraitData,
+    pub created_at: NaiveDateTime,
+    pub updated_at: NaiveDateTime,
+}
+
+impl Trait {
+    pub fn create(character_id: Uuid, data: &TraitData) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::insert_into(traits::table)
+            .values((traits::character_id.eq(character_id), data))
+            .returning(Trait::as_returning())
+            .get_result(&mut conn)?)
+    }
+
+    pub fn get_by_id(id: Uuid) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(traits::table.find(id).select(Trait::as_select()).first(&mut conn)?)
+    }
+
+    pub fn update(id: Uuid, data: &TraitData) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::update(traits::table.find(id))
+            .set((data, traits::updated_at.eq(diesel::dsl::now)))
+            .returning(Trait::as_returning())
+            .get_result(&mut conn)?)
+    }
+
+    pub fn delete(id: Uuid) -> Result<usize, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::delete(traits::table.find(id)).execute(&mut conn)?)
+    }
+}
+
+/// A character with its traits: everything needed to cost or display it.
+#[derive(Debug, Clone, Serialize)]
+pub struct CharacterSheet {
+    pub character: Character,
+    pub traits: Vec<Trait>,
+}
+
+impl CharacterSheet {
+    pub fn load(slug: &str) -> Result<Self, CustomError> {
+        let character = Character::get_by_slug(slug)?;
+        Ok(Self::load_all(vec![character])?.remove(0))
+    }
+
+    /// Loads traits for many characters in one query.
+    pub fn load_all(characters: Vec<Character>) -> Result<Vec<Self>, CustomError> {
+        let mut conn = connection()?;
+        let traits = Trait::belonging_to(&characters)
+            .order((traits::kind.asc(), traits::created_at.asc()))
+            .select(Trait::as_select())
+            .load(&mut conn)?
+            .grouped_by(&characters);
+        Ok(characters.into_iter()
+            .zip(traits)
+            .map(|(character, traits)| CharacterSheet { character, traits })
+            .collect())
+    }
+
+    pub fn build(&self) -> Build {
+        let data = &self.character.data;
+        let mut build = Build {
+            budget: aps(data.budget),
+            background_elements: data.background_elements(),
+            attributes: Attributes::from(&data.attributes),
+            wealth: aps(data.wealth),
+            ..Default::default()
+        };
+        for t in &self.traits {
+            let d = &t.data;
+            match d.kind {
+                TraitKind::Power => build.abilities.push(d.ability(AbilityKind::Power)),
+                TraitKind::Skill => build.abilities.push(d.ability(AbilityKind::Skill)),
+                TraitKind::Advantage => build.advantages.push(d.pick()),
+                TraitKind::Drawback => build.drawbacks.push(d.pick()),
+            }
+        }
+        build
+    }
+
+    pub fn cost(&self) -> CostSheet {
+        cost::cost(&self.build())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sheet(data: CharacterData, traits: Vec<TraitData>) -> CharacterSheet {
+        let now = chrono::Utc::now().naive_utc();
+        let id = Uuid::new_v4();
+        CharacterSheet {
+            character: Character { id, owner_id: Uuid::new_v4(), slug: "s".into(), data, created_at: now, updated_at: now },
+            traits: traits.into_iter()
+                .map(|data| Trait { id: Uuid::new_v4(), character_id: id, data, created_at: now, updated_at: now })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn builds_rules_input_from_stored_character() {
+        let mut data = CharacterData::new("Pulsar");
+        data.background = "Street thug turned hero.".into();
+        data.description = "  ".into();
+        data.wealth = 5;
+        data.attributes.body = 5;
+
+        let blast = TraitData { aps: 8, ..TraitData::new(TraitKind::Power, "Energy Blast") };
+        let link = TraitData { level: Some("Low".into()), ..TraitData::new(TraitKind::Advantage, "Connection") };
+        let build = sheet(data, vec![blast, link]).build();
+
+        assert_eq!((build.budget, build.background_elements, build.wealth), (500, 1, 5));
+        assert_eq!(build.attributes.body, 5);
+        assert_eq!(build.abilities[0].aps, 8);
+        assert_eq!(build.advantages[0].level.as_deref(), Some("Low"));
+    }
+
+    #[test]
+    fn modifiers_serialize_as_plain_json_array() {
+        let mods = Modifiers(vec![Pick { name: "No Range".into(), ..Default::default() }]);
+        let json = serde_json::to_value(&mods).unwrap();
+        assert_eq!(json, serde_json::json!([{"name": "No Range", "level": null, "value": null}]));
+        assert_eq!(serde_json::from_value::<Modifiers>(json).unwrap(), mods);
+    }
+}
