@@ -2,15 +2,28 @@
 //!
 //! Static, type-checked rule data. Names are the stable keys stored with a character.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Default starting Hero Point budget; campaigns may set their own.
 pub const DEFAULT_HERO_POINTS: u32 = 500;
 
+/// Extra Hero Points for each of Background, Description and Personality.
+pub const BACKGROUND_ELEMENT_BONUS: u32 = 15;
+
 /// Factor Cost of Wealth (AP Purchase Chart).
 pub const WEALTH_FACTOR_COST: u32 = 2;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// Approximate annual income in dollars by APs of Wealth (index = APs).
+pub const WEALTH_INCOME: [u64; 22] = [
+    1_250, 2_500, 5_000, 10_000, 20_000, 40_000, 80_000, 150_000, 300_000, 500_000,
+    1_000_000, 2_000_000, 4_000_000, 8_000_000, 15_000_000, 30_000_000, 50_000_000,
+    100_000_000, 200_000_000, 400_000_000, 800_000_000, 1_500_000_000,
+];
+
+/// Factor Cost reduction for a Power or Skill linked to its Link Attribute.
+pub const LINK_FACTOR_COST_REDUCTION: u32 = 2;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Attribute {
     Dex, Str, Body,
     Int, Will, Mind,

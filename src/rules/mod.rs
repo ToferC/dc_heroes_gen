@@ -2,3 +2,4 @@
 
 pub mod ap;
 pub mod catalog;
+pub mod cost;

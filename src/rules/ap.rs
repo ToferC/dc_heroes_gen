@@ -4,7 +4,9 @@
 //! - 1 AP costs half the Factor Cost, rounded up;
 //! - 2–40 APs cost Factor Cost × a per-AP multiplier (the chart's Factor Cost 1 column);
 //! - each AP over 40 adds 50 × Factor Cost;
-//! - nothing costs less than 1 HP per AP (only affects Factor Cost 1 at 2–5 APs).
+//! - nothing costs less than 1 HP per AP (only affects Factor Cost 1 at 2–5 APs);
+//! - Factor Costs over 10 cost the sum of Factor Cost 10 and the remainder
+//!   (Factor Cost 15 = Factor Cost 10 + Factor Cost 5).
 //!
 //! Known misprints in the printed chart, corrected here:
 //! 4 and 5 APs at Factor Cost 10 (printed 3, 4; should be 30, 40),
@@ -20,8 +22,16 @@ const MULTIPLIER: [u32; 41] = [
     600, // 40
 ];
 
-/// Hero Point cost of `aps` APs at `factor_cost`.
+/// Hero Point cost of `aps` APs at `factor_cost` (at least 1).
 pub fn ap_cost(factor_cost: u32, aps: u32) -> u32 {
+    if factor_cost > 10 {
+        return chart_cost(10, aps) + ap_cost(factor_cost - 10, aps);
+    }
+    chart_cost(factor_cost, aps)
+}
+
+/// Hero Point cost from the printed chart (Factor Cost 1–10).
+fn chart_cost(factor_cost: u32, aps: u32) -> u32 {
     let cost = match aps {
         0 => 0,
         1 => factor_cost.div_ceil(2),
@@ -61,6 +71,12 @@ mod tests {
     fn adds_fifty_per_factor_cost_over_40() {
         assert_eq!(ap_cost(1, 41), 650);
         assert_eq!(ap_cost(10, 42), 7000);
+    }
+
+    #[test]
+    fn splits_factor_costs_over_10() {
+        assert_eq!(ap_cost(15, 8), ap_cost(10, 8) + ap_cost(5, 8));
+        assert_eq!(ap_cost(23, 4), ap_cost(10, 4) * 2 + ap_cost(3, 4));
     }
 
     #[test]
