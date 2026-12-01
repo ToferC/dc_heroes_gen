@@ -2,6 +2,7 @@ pub mod models;
 pub mod handlers;
 pub mod database;
 pub mod errors;
+pub mod rules;
 pub mod schema;
 
 use models::UserRole;
