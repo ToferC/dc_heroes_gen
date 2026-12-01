@@ -7,7 +7,9 @@ use diesel::serialize::{self, Output, ToSql};
 use diesel::sql_types::Jsonb;
 use diesel_derive_enum::DbEnum;
 use inflector::Inflector;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use std::fmt::Debug;
 use uuid::Uuid;
 
 use crate::database::connection;
@@ -15,7 +17,8 @@ use crate::errors::CustomError;
 use crate::generate_unique_code;
 use crate::rules::catalog::DEFAULT_HERO_POINTS;
 use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostSheet, Pick};
-use crate::schema::{characters, traits};
+use crate::rules::gadget::GadgetDesign;
+use crate::schema::{characters, gadgets, traits};
 
 /// The nine Attributes as stored (APs).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
@@ -184,25 +187,28 @@ pub enum TraitKind {
     Drawback,
 }
 
-/// A Power's bonuses and limitations, stored as JSONB.
+/// A typed JSONB column.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, AsExpression, FromSqlRow)]
 #[diesel(sql_type = Jsonb)]
 #[serde(transparent)]
-pub struct Modifiers(pub Vec<Pick>);
+pub struct Json<T>(pub T);
 
-impl FromSql<Jsonb, Pg> for Modifiers {
+impl<T: DeserializeOwned + Debug> FromSql<Jsonb, Pg> for Json<T> {
     fn from_sql(bytes: PgValue<'_>) -> deserialize::Result<Self> {
         let value = <serde_json::Value as FromSql<Jsonb, Pg>>::from_sql(bytes)?;
-        Ok(serde_json::from_value(value)?)
+        Ok(Json(serde_json::from_value(value)?))
     }
 }
 
-impl ToSql<Jsonb, Pg> for Modifiers {
+impl<T: Serialize + Debug> ToSql<Jsonb, Pg> for Json<T> {
     fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Pg>) -> serialize::Result {
-        let value = serde_json::to_value(self)?;
+        let value = serde_json::to_value(&self.0)?;
         <serde_json::Value as ToSql<Jsonb, Pg>>::to_sql(&value, &mut out.reborrow())
     }
 }
+
+/// A Power's bonuses and limitations.
+pub type Modifiers = Json<Vec<Pick>>;
 
 /// The fields a player edits on a Power, Skill, Advantage or Drawback.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
@@ -216,6 +222,7 @@ pub struct TraitData {
     pub level: Option<String>,
     pub value: Option<i32>,
     pub modifiers: Modifiers,
+    pub subskills: Vec<String>,
     pub notes: String,
 }
 
@@ -229,6 +236,7 @@ impl TraitData {
             level: None,
             value: None,
             modifiers: Modifiers::default(),
+            subskills: vec![],
             notes: String::new(),
         }
     }
@@ -244,6 +252,7 @@ impl TraitData {
             aps: aps(self.aps),
             linked: self.linked,
             modifiers: self.modifiers.0.clone(),
+            subskills: self.subskills.clone(),
         }
     }
 }
@@ -289,11 +298,51 @@ impl Trait {
     }
 }
 
-/// A character with its traits: everything needed to cost or display it.
+#[derive(Debug, Clone, Serialize, Queryable, Selectable, Identifiable, Associations)]
+#[diesel(table_name = gadgets)]
+#[diesel(belongs_to(Character))]
+pub struct CharacterGadget {
+    pub id: Uuid,
+    pub character_id: Uuid,
+    pub design: Json<GadgetDesign>,
+    pub created_at: NaiveDateTime,
+    pub updated_at: NaiveDateTime,
+}
+
+impl CharacterGadget {
+    pub fn create(character_id: Uuid, design: GadgetDesign) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::insert_into(gadgets::table)
+            .values((gadgets::character_id.eq(character_id), gadgets::design.eq(Json(design))))
+            .returning(CharacterGadget::as_returning())
+            .get_result(&mut conn)?)
+    }
+
+    pub fn get_by_id(id: Uuid) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(gadgets::table.find(id).select(CharacterGadget::as_select()).first(&mut conn)?)
+    }
+
+    pub fn update(id: Uuid, design: GadgetDesign) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::update(gadgets::table.find(id))
+            .set((gadgets::design.eq(Json(design)), gadgets::updated_at.eq(diesel::dsl::now)))
+            .returning(CharacterGadget::as_returning())
+            .get_result(&mut conn)?)
+    }
+
+    pub fn delete(id: Uuid) -> Result<usize, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::delete(gadgets::table.find(id)).execute(&mut conn)?)
+    }
+}
+
+/// A character with its traits and gadgets: everything needed to cost or display it.
 #[derive(Debug, Clone, Serialize)]
 pub struct CharacterSheet {
     pub character: Character,
     pub traits: Vec<Trait>,
+    pub gadgets: Vec<CharacterGadget>,
 }
 
 impl CharacterSheet {
@@ -302,7 +351,7 @@ impl CharacterSheet {
         Ok(Self::load_all(vec![character])?.remove(0))
     }
 
-    /// Loads traits for many characters in one query.
+    /// Loads traits and gadgets for many characters in one query each.
     pub fn load_all(characters: Vec<Character>) -> Result<Vec<Self>, CustomError> {
         let mut conn = connection()?;
         let traits = Trait::belonging_to(&characters)
@@ -310,9 +359,14 @@ impl CharacterSheet {
             .select(Trait::as_select())
             .load(&mut conn)?
             .grouped_by(&characters);
+        let gadgets = CharacterGadget::belonging_to(&characters)
+            .order(gadgets::created_at.asc())
+            .select(CharacterGadget::as_select())
+            .load(&mut conn)?
+            .grouped_by(&characters);
         Ok(characters.into_iter()
-            .zip(traits)
-            .map(|(character, traits)| CharacterSheet { character, traits })
+            .zip(traits.into_iter().zip(gadgets))
+            .map(|(character, (traits, gadgets))| CharacterSheet { character, traits, gadgets })
             .collect())
     }
 
@@ -323,6 +377,7 @@ impl CharacterSheet {
             background_elements: data.background_elements(),
             attributes: Attributes::from(&data.attributes),
             wealth: aps(data.wealth),
+            gadgets: self.gadgets.iter().map(|g| g.design.0.clone()).collect(),
             ..Default::default()
         };
         for t in &self.traits {
@@ -354,6 +409,7 @@ mod tests {
             traits: traits.into_iter()
                 .map(|data| Trait { id: Uuid::new_v4(), character_id: id, data, created_at: now, updated_at: now })
                 .collect(),
+            gadgets: vec![],
         }
     }
 
@@ -377,7 +433,7 @@ mod tests {
 
     #[test]
     fn modifiers_serialize_as_plain_json_array() {
-        let mods = Modifiers(vec![Pick { name: "No Range".into(), ..Default::default() }]);
+        let mods: Modifiers = Json(vec![Pick { name: "No Range".into(), ..Default::default() }]);
         let json = serde_json::to_value(&mods).unwrap();
         assert_eq!(json, serde_json::json!([{"name": "No Range", "level": null, "value": null}]));
         assert_eq!(serde_json::from_value::<Modifiers>(json).unwrap(), mods);

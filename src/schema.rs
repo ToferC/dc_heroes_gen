@@ -87,17 +87,30 @@ diesel::table! {
         level -> Nullable<Varchar>,
         value -> Nullable<Int4>,
         modifiers -> Jsonb,
+        subskills -> Array<Text>,
         notes -> Text,
         created_at -> Timestamp,
         updated_at -> Timestamp,
     }
 }
 
+diesel::table! {
+    gadgets (id) {
+        id -> Uuid,
+        character_id -> Uuid,
+        design -> Jsonb,
+        created_at -> Timestamp,
+        updated_at -> Timestamp,
+    }
+}
+
 diesel::joinable!(characters -> users (owner_id));
+diesel::joinable!(gadgets -> characters (character_id));
 diesel::joinable!(traits -> characters (character_id));
 
 diesel::allow_tables_to_appear_in_same_query!(
     characters,
+    gadgets,
     traits,
     email_verification_code,
     password_reset_token,

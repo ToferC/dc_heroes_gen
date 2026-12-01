@@ -40,9 +40,22 @@ CREATE TABLE traits (
     value INT,
     -- Bonuses and limitations: [{"name", "level", "value"}]
     modifiers JSONB NOT NULL DEFAULT '[]',
+    -- Subskills bought on their own; empty buys the whole Skill.
+    subskills TEXT[] NOT NULL DEFAULT '{}',
     notes TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX traits_character_id_idx ON traits (character_id);
+
+-- Gadget designs (rules::gadget::GadgetDesign) owned by a character.
+CREATE TABLE gadgets (
+    id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+    character_id UUID NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+    design JSONB NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX gadgets_character_id_idx ON gadgets (character_id);

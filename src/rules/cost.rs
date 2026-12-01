@@ -1,15 +1,18 @@
 //! Costing a character build: an itemised Hero Point sheet with warnings.
 //!
 //! - Attributes, Powers, Skills and Wealth cost `Base Cost + AP Purchase Chart(Factor Cost, APs)`.
+//! - A Skill bought as only some of its Subskills has Factor Cost − 1 per Subskill left out.
 //! - A linked Power or Skill has APs equal to its Link Attribute and Factor Cost − 2 (minimum 1).
 //! - Bonuses and Limitations then modify a Power's Factor Cost (minimum 1).
 //! - Advantages cost Hero Points; Drawbacks give Hero Points back.
+//! - Gadgets are costed by `gadget::gadget_cost`.
 //! - Background, Description and Personality each add 15 Hero Points to the budget.
 
 use serde::{Deserialize, Serialize};
 
 use super::ap::ap_cost;
 use super::catalog::{self, Attribute, TraitDef, Value};
+use super::gadget::{gadget_cost, GadgetDesign};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attributes {
@@ -49,7 +52,11 @@ pub struct Ability {
     pub aps: u32,
     pub linked: bool,
     /// Bonuses and limitations (Powers only).
+    #[serde(default)]
     pub modifiers: Vec<Pick>,
+    /// Subskills bought on their own (Skills only); empty buys the whole Skill.
+    #[serde(default)]
+    pub subskills: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +69,8 @@ pub struct Build {
     pub abilities: Vec<Ability>,
     pub advantages: Vec<Pick>,
     pub drawbacks: Vec<Pick>,
+    #[serde(default)]
+    pub gadgets: Vec<GadgetDesign>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -81,7 +90,7 @@ pub struct CostSheet {
 }
 
 /// Hero Point cost of `aps` APs with a (possibly modified) Factor Cost.
-fn purchase(base_cost: u32, factor_cost: i32, aps: u32) -> i32 {
+pub(super) fn purchase(base_cost: u32, factor_cost: i32, aps: u32) -> i32 {
     (base_cost + ap_cost(factor_cost.max(1) as u32, aps)) as i32
 }
 
@@ -101,7 +110,7 @@ fn resolve(def: &TraitDef, pick: &Pick) -> Result<i32, String> {
 }
 
 /// Resolves picks against a catalog list, collecting warnings for unknown or incomplete picks.
-fn resolve_all<'a>(
+pub(super) fn resolve_all<'a>(
     picks: &'a [Pick],
     find: fn(&str) -> Option<&'static TraitDef>,
     warnings: &mut Vec<String>,
@@ -123,15 +132,49 @@ fn label(pick: &Pick) -> String {
     }
 }
 
-fn ability_cost(build: &Build, ability: &Ability, warnings: &mut Vec<String>) -> Option<i32> {
+/// Sum of the Factor Cost modifiers of picked bonuses and limitations.
+pub(super) fn modifier_total(modifiers: &[Pick], warnings: &mut Vec<String>) -> i32 {
+    let find = |name: &str| catalog::bonus(name).or_else(|| catalog::limitation(name));
+    resolve_all(modifiers, find, warnings).iter().map(|(_, v)| v).sum()
+}
+
+/// Factor Cost reduction for buying only some of a Skill's Subskills.
+fn subskill_reduction(skill: &catalog::SkillDef, ability: &Ability, warnings: &mut Vec<String>) -> i32 {
+    if ability.subskills.is_empty() {
+        return 0;
+    }
+    let known = ability.subskills.iter()
+        .filter(|name| {
+            let found = skill.subskills.iter().any(|s| s.name.eq_ignore_ascii_case(name));
+            if !found {
+                warnings.push(format!("{}: unknown Subskill {}", skill.name, name));
+            }
+            found
+        })
+        .count();
+    skill.subskills.len().saturating_sub(known) as i32
+}
+
+/// Hero Point cost of a Power or Skill. `attributes` supply linked APs;
+/// `fc_adjust` is any further Factor Cost change (e.g. a Gadget's Reliability).
+pub(super) fn ability_cost(
+    ability: &Ability,
+    attributes: &Attributes,
+    fc_adjust: i32,
+    warnings: &mut Vec<String>,
+) -> Option<i32> {
     let (link, base_cost, factor_cost) = match ability.kind {
         AbilityKind::Power => {
             let def = catalog::power(&ability.name)?;
+            if !ability.subskills.is_empty() {
+                warnings.push(format!("{}: only Skills have Subskills", ability.name));
+            }
             (def.link, def.base_cost, def.factor_cost)
         }
         AbilityKind::Skill => {
             let def = catalog::skill(&ability.name)?;
-            (Some(def.link), def.base_cost, Some(def.factor_cost))
+            let fc = def.factor_cost as i32 - subskill_reduction(def, ability, warnings);
+            (Some(def.link), def.base_cost, Some(fc.max(1) as u32))
         }
     };
 
@@ -144,7 +187,7 @@ fn ability_cost(build: &Build, ability: &Ability, warnings: &mut Vec<String>) ->
     if ability.linked {
         match link {
             Some(attribute) => {
-                aps = build.attributes.get(attribute);
+                aps = attributes.get(attribute);
                 fc = (fc - catalog::LINK_FACTOR_COST_REDUCTION as i32).max(1);
             }
             None => warnings.push(format!("{} has no Link Attribute", ability.name)),
@@ -154,8 +197,7 @@ fn ability_cost(build: &Build, ability: &Ability, warnings: &mut Vec<String>) ->
     if !ability.modifiers.is_empty() && ability.kind == AbilityKind::Skill {
         warnings.push(format!("{}: Bonuses and Limitations apply only to Powers", ability.name));
     }
-    let find = |name: &str| catalog::bonus(name).or_else(|| catalog::limitation(name));
-    fc += resolve_all(&ability.modifiers, find, warnings).iter().map(|(_, v)| v).sum::<i32>();
+    fc += fc_adjust + modifier_total(&ability.modifiers, warnings);
 
     Some(purchase(base_cost, fc, aps))
 }
@@ -173,7 +215,7 @@ pub fn cost(build: &Build) -> CostSheet {
     }
 
     for ability in &build.abilities {
-        match ability_cost(build, ability, &mut warnings) {
+        match ability_cost(ability, &build.attributes, 0, &mut warnings) {
             Some(hero_points) => items.push(LineItem { label: ability.name.clone(), hero_points }),
             None => warnings.push(format!("Unknown: {}", ability.name)),
         }
@@ -184,6 +226,13 @@ pub fn cost(build: &Build) -> CostSheet {
     }
     for (pick, v) in resolve_all(&build.drawbacks, catalog::drawback, &mut warnings) {
         items.push(LineItem { label: label(pick), hero_points: -v });
+    }
+
+    for gadget in &build.gadgets {
+        items.push(LineItem {
+            label: format!("Gadget: {}", gadget.name()),
+            hero_points: gadget_cost(gadget, &mut warnings),
+        });
     }
 
     items.push(LineItem {
@@ -206,7 +255,10 @@ mod tests {
     use super::*;
 
     fn power(name: &str, aps: u32) -> Ability {
-        Ability { kind: AbilityKind::Power, name: name.to_owned(), aps, linked: false, modifiers: vec![] }
+        Ability {
+            kind: AbilityKind::Power, name: name.to_owned(), aps, linked: false,
+            modifiers: vec![], subskills: vec![],
+        }
     }
 
     fn skill(name: &str, aps: u32) -> Ability {
@@ -218,7 +270,7 @@ mod tests {
     }
 
     fn ability_hp(build: &Build, ability: Ability) -> i32 {
-        ability_cost(build, &ability, &mut vec![]).unwrap()
+        ability_cost(&ability, &build.attributes, 0, &mut vec![]).unwrap()
     }
 
     #[test]
@@ -247,6 +299,22 @@ mod tests {
         assert_eq!(ability_hp(&build, with(&["Usable On Others"])), 15 + 32);
         // No Range, Fatiguing, Lethal: FC 3 − 4 → 1.
         assert_eq!(ability_hp(&build, with(&["No Range", "Fatiguing", "Lethal"])), 15 + 5);
+    }
+
+    #[test]
+    fn subskills_reduce_factor_cost_per_subskill_left_out() {
+        let build = Build::default();
+        let only = |name: &str, aps, subs: &[&str]| Ability {
+            subskills: subs.iter().map(|s| s.to_string()).collect(),
+            ..skill(name, aps)
+        };
+        // Detective (Law): FC 7 − 4 = 3; 4 APs at FC 3 = 9, plus Base Cost 10.
+        assert_eq!(ability_hp(&build, only("Detective", 4, &["Law"])), 19);
+        // Weaponry (Firearms, Melee Weapons): FC 6 − 3 = 3.
+        assert_eq!(ability_hp(&build, only("Weaponry", 4, &["Firearms", "Melee Weapons"])), 14);
+        // All Subskills is the whole Skill.
+        let all = ["Analysis", "Drawing Plans"];
+        assert_eq!(ability_hp(&build, only("Scientist", 4, &all)), ability_hp(&build, skill("Scientist", 4)));
     }
 
     #[test]
