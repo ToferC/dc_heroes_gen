@@ -18,14 +18,20 @@ use diesel::RunQueryDsl;
 #[diesel(table_name = users)]
 pub struct User {
     pub id: Uuid,
-    pub hash: Vec<u8>,
-    pub salt: String,
+    /// `None` for accounts that only sign in with Google.
+    #[serde(skip_serializing)]
+    pub hash: Option<Vec<u8>>,
+    #[serde(skip_serializing)]
+    pub salt: Option<String>,
     pub email: String,
     pub user_name: String,
     pub slug: String,
     pub created_at: NaiveDateTime,
     pub role: UserRole,
     pub validated: bool,
+    /// Google's stable account ID, once linked.
+    #[serde(skip_serializing)]
+    pub google_sub: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, DbEnum, Serialize, Deserialize, QueryId)]
@@ -39,14 +45,15 @@ pub enum UserRole {
 #[derive(Debug, Insertable)]
 #[diesel(table_name = users)]
 pub struct InsertableUser {
-    pub hash: Vec<u8>,
-    pub salt: String,
+    pub hash: Option<Vec<u8>>,
+    pub salt: Option<String>,
     pub email: String,
     pub user_name: String,
     pub slug: String,
     pub created_at: NaiveDateTime,
     pub role: UserRole,
     pub validated: bool,
+    pub google_sub: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -93,11 +100,12 @@ impl From<UserData> for InsertableUser {
             user_name: user_name.clone(),
             slug: user_name.clone().to_snake_case(),
             email,
-            hash,
+            hash: Some(hash),
             created_at: chrono::Local::now().naive_local(),
-            salt,
+            salt: Some(salt),
             role,
             validated,
+            google_sub: None,
         }
     }
 }
@@ -194,8 +202,8 @@ impl User {
         let user = diesel::update(users::table)
             .filter(users::id.eq(user_id))
             .set((
-                users::hash.eq(make_hash(&password, &salt).as_bytes().to_vec()),
-                users::salt.eq(salt),
+                users::hash.eq(Some(make_hash(&password, &salt).as_bytes().to_vec())),
+                users::salt.eq(Some(salt)),
             ))
             .get_result(&mut conn)?;
         Ok(user)
@@ -210,14 +218,15 @@ impl User {
     pub fn dummy() -> Self {
         User {
             id: Uuid::new_v4(),
-            hash: Vec::new(),
-            salt: "".to_string(),
+            hash: None,
+            salt: None,
             email: "".to_string(),
             user_name: "dummy".to_string(),
             slug: "".to_string(),
             created_at: chrono::DateTime::from_timestamp(1_000_000_000, 0).unwrap().naive_utc(),
             role: UserRole::User,
             validated: false,
+            google_sub: None,
         }
     }
 }
@@ -238,6 +247,91 @@ impl From<User> for SlimUser {
             role,
             slug,
         }
+    }
+}
+
+/// A Google account whose ID token has been verified, with a verified email.
+#[derive(Debug, Clone)]
+pub struct GoogleAccount {
+    /// Google's stable account ID (`sub`).
+    pub subject: String,
+    pub email: String,
+    pub name: Option<String>,
+}
+
+impl User {
+    /// Signs in with Google: the linked account, else the account with this email (linked
+    /// now), else a new account. An unverified account's password is cleared when linking,
+    /// so whoever registered the address without proving it loses access.
+    pub fn sign_in_with_google(account: &GoogleAccount) -> Result<User, CustomError> {
+        let mut conn = database::connection()?;
+        let email = account.email.trim().to_lowercase();
+        conn.transaction(|conn| {
+            let linked = users::table
+                .filter(users::google_sub.eq(&account.subject))
+                .first::<User>(conn)
+                .optional()?;
+            if let Some(user) = linked {
+                return Ok(user);
+            }
+
+            let existing = users::table.filter(users::email.eq(&email)).first::<User>(conn).optional()?;
+            if let Some(user) = existing {
+                let (hash, salt) = match user.validated {
+                    true => (user.hash, user.salt),
+                    false => (None, None),
+                };
+                return Ok(diesel::update(users::table.find(user.id))
+                    .set((
+                        users::google_sub.eq(&account.subject),
+                        users::validated.eq(true),
+                        users::hash.eq(hash),
+                        users::salt.eq(salt),
+                    ))
+                    .get_result(conn)?);
+            }
+
+            let user_name = unique_user_name(conn, account.name.as_deref().unwrap_or(&email))?;
+            Ok(diesel::insert_into(users::table)
+                .values(InsertableUser {
+                    hash: None,
+                    salt: None,
+                    slug: user_name.to_snake_case(),
+                    user_name,
+                    email,
+                    created_at: chrono::Utc::now().naive_utc(),
+                    role: UserRole::User,
+                    validated: true,
+                    google_sub: Some(account.subject.clone()),
+                })
+                .get_result(conn)?)
+        })
+    }
+}
+
+/// A user name (max 32 characters) from a display name or email, unique by name and slug.
+fn unique_user_name(conn: &mut PgConnection, from: &str) -> Result<String, CustomError> {
+    let base: String = from
+        .split('@')
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == ' ')
+        .take(24)
+        .collect::<String>()
+        .trim()
+        .to_owned();
+    let base = if base.is_empty() { "hero".to_owned() } else { base };
+    let mut name = base.clone();
+    loop {
+        let taken: i64 = users::table
+            .filter(users::user_name.eq(&name).or(users::slug.eq(name.to_snake_case())))
+            .count()
+            .get_result(conn)?;
+        if taken == 0 {
+            return Ok(name);
+        }
+        name = format!("{base} {}", crate::generate_unique_code(4, false).to_lowercase());
     }
 }
 
@@ -264,10 +358,12 @@ pub fn make_hash(password: &str, salt: &str) -> String {
     argon2::hash_encoded(password.as_bytes(), salt.as_bytes(), &config).unwrap()
 }
 
+/// Checks a password; accounts without one (Google sign-in only) never match.
 pub fn verify(user: &User, password: &str) -> bool {
-    let User {hash, salt, ..} = user;
-
-    make_hash(password, salt).as_bytes().to_vec() == *hash
+    match (&user.hash, &user.salt) {
+        (Some(hash), Some(salt)) => make_hash(password, salt).as_bytes() == hash.as_slice(),
+        _ => false,
+    }
 }
 
 pub fn has_role(user: &LoggedUser, role: UserRole) -> Result<bool, CustomError> {

@@ -65,14 +65,15 @@ diesel::table! {
 
     users (id) {
         id -> Uuid,
-        hash -> Bytea,
-        salt -> Varchar,
+        hash -> Nullable<Bytea>,
+        salt -> Nullable<Varchar>,
         email -> Varchar,
         user_name -> Varchar,
         slug -> Varchar,
         created_at -> Timestamp,
         role -> UserRoles,
         validated -> Bool,
+        google_sub -> Nullable<Varchar>,
     }
 }
 

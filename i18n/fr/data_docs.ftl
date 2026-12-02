@@ -260,3 +260,5 @@ play-hero-points = Points de héros en jeu
 play-hero-points-help = Vide : les points non dépensés.
 unspent = Non dépensés
 image-url = URL de l'image
+sign-in-with-google = Se connecter avec Google
+or = ou

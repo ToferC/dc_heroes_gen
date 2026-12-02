@@ -48,7 +48,8 @@ pub async fn login_handler(
 
     let lang = path.into_inner();
 
-    let (ctx, _session_user, _role, _lang) = generate_basic_context(id, &lang, req.uri().path());
+    let (mut ctx, _session_user, _role, _lang) = generate_basic_context(id, &lang, req.uri().path());
+    ctx.insert("google_sign_in", &data.google.is_some());
 
     let rendered = data.tmpl.render("authentication/log_in.html", &ctx).unwrap();
     HttpResponse::Ok().body(rendered)
@@ -109,7 +110,8 @@ pub async fn register_handler(
 
     let lang = path.into_inner();
     
-    let (ctx, _session_user, _role, _lang) = generate_basic_context(id, &lang, req.uri().path());
+    let (mut ctx, _session_user, _role, _lang) = generate_basic_context(id, &lang, req.uri().path());
+    ctx.insert("google_sign_in", &data.google.is_some());
 
     let rendered = data.tmpl.render("authentication/register.html", &ctx).unwrap();
     HttpResponse::Ok().body(rendered)

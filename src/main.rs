@@ -59,6 +59,7 @@ async fn main() -> std::io::Result<()> {
         let data = web::Data::new(AppData {
             tmpl: templates(),
             mail_client: sg,
+            google: handlers::GoogleConfig::from_env(),
         });
 
         let generated = generate();

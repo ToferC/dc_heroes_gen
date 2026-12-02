@@ -57,6 +57,8 @@ pub const APP_NAME: &str = "DC Heroes Character Generator";
 pub struct AppData {
     pub tmpl: Tera,
     pub mail_client: SGClient,
+    /// Sign in with Google, when configured.
+    pub google: Option<handlers::GoogleConfig>,
 }
 
 /// Generate context, session_user, role and node_names from id and lang

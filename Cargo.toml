@@ -44,6 +44,9 @@ Inflector = "0.11.4"
 fluent-templates = { version = "*", features = ["tera"] }
 deepl-api = { git = "https://github.com/ToferC/deepl-api-rs.git", branch="master" }
 
+# sign in with Google (OpenID Connect)
+openidconnect = "4.1"
+
 # email
 sendgrid = { version = "0.19.2", features = ["async"] }
 

@@ -28,6 +28,8 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(login_handler)
         .service(login_form_input)
         .service(logout)
+        .service(google_sign_in)
+        .service(google_callback)
         // registration and validation
         .service(register_handler)
         .service(register_form_input)

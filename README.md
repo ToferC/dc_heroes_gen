@@ -16,6 +16,9 @@ Build, cost and validate characters for the DC Heroes RPG, 3rd edition. See [doc
    - `SENDGRID_API_KEY`
    - `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters)
    - `ENVIRONMENT=test`
+   - Optional, for "Sign in with Google": `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and
+     `GOOGLE_REDIRECT_URL` (`https://<your-domain>/auth/google/callback`, registered as an
+     authorized redirect URI on a Google Cloud OAuth client). Without them the button is hidden.
 3. `cargo run` — migrations run on startup; the app serves on `127.0.0.1:8080`.
 
 ## Tests

@@ -69,7 +69,7 @@ async fn only_creators_edit_and_others_view_or_clone_public_characters() {
     database::init();
     let app = test::init_service(
         App::new()
-            .app_data(web::Data::new(AppData { tmpl: templates(), mail_client: SGClient::new("test".to_owned()) }))
+            .app_data(web::Data::new(AppData { tmpl: templates(), mail_client: SGClient::new("test".to_owned()), google: None }))
             .configure(configure_services)
             .wrap(IdentityMiddleware::default())
             .wrap(session_middleware(Key::generate(), false)),

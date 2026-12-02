@@ -260,3 +260,5 @@ play-hero-points = Hero Points for play
 play-hero-points-help = Blank uses those left unspent.
 unspent = Unspent
 image-url = Image URL
+sign-in-with-google = Sign in with Google
+or = or
