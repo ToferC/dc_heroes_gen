@@ -1,12 +1,62 @@
 {% extends "base.html" %}
 
+{% macro line(label, entries) %}{% if entries %}
+            <dt>{{ label }}</dt>
+            <dd><ul>{% for entry in entries %}<li>{{ entry }}</li>{% endfor %}</ul></dd>{% endif %}{% endmacro line %}
+{% macro text_line(label, entries) %}{% if entries %}{{ label }}: {{ entries | join(sep="; ") }}
+{% endif %}{% endmacro text_line %}
+
 {% block content %}
-<div class="py-3">
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+<style>
+    .sheet { max-width: 56rem; margin-inline: auto; }
+    .sheet-card {
+        background: var(--bs-tertiary-bg);
+        border: 1px solid var(--bs-border-color);
+        border-radius: 1rem;
+        padding: clamp(1rem, 3vw, 1.75rem);
+    }
+    .sheet h1 { font-weight: 800; letter-spacing: -.01em; }
+    .sheet .identity { color: var(--bs-secondary-color); }
+
+    /* Attributes: Physical / Mental / Mystical rows */
+    .attr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+    .attr {
+        display: flex; justify-content: space-between; align-items: baseline;
+        background: var(--bs-body-bg);
+        border: 1px solid var(--bs-border-color-translucent);
+        border-radius: .6rem;
+        padding: .45rem .75rem;
+    }
+    .attr-label { font-size: .8rem; font-weight: 600; letter-spacing: .08em; color: var(--bs-secondary-color); }
+    .attr-value { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+    .derived { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+    .derived .attr { flex: 1 1 10rem; border-color: var(--bs-primary-border-subtle); background: var(--bs-primary-bg-subtle); }
+    .derived .attr-label { color: var(--bs-primary-text-emphasis); }
+
+    /* Stat lines: label column on wide screens, stacked on phones */
+    .stat-lines { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 1.25rem 0 0; }
+    .stat-lines dt { font-weight: 700; }
+    .stat-lines dd { margin: 0; }
+    .stat-lines dd ul { list-style: none; padding: 0; margin: 0; }
+    @media (max-width: 575.98px) {
+        .stat-lines { grid-template-columns: 1fr; gap: 0; }
+        .stat-lines dd { margin-bottom: .6rem; }
+    }
+    .linked-note { font-size: .85rem; color: var(--bs-secondary-color); }
+
+    .sheet details > summary { cursor: pointer; font-weight: 600; padding: .25rem 0; }
+    .prose { white-space: pre-line; }
+</style>
+
+<article class="sheet py-3">
+    <header class="d-flex flex-wrap align-items-start gap-2 mb-3">
         <div class="me-auto">
-            <h1 class="h3 mb-0">{{ character.name }}</h1>
-            {% if character.alter_ego %}<p class="text-body-secondary mb-0">{{ character.alter_ego }}</p>{% endif %}
+            <h1 class="mb-0">{{ character.name }}</h1>
+            {% if character.alter_ego %}<p class="identity mb-0">{{ character.alter_ego }}</p>{% endif %}
         </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="copy-stat-block"
+                data-copied="{{ fluent(key="copied", lang=lang) }}">{{ fluent(key="copy-stat-block", lang=lang) }}</button>
         {% if can_edit %}
         <a class="btn btn-sm btn-primary" href="/{{ lang }}/character/{{ character.slug }}/edit">{{ fluent(key="edit", lang=lang) }}</a>
         {% endif %}
@@ -17,46 +67,101 @@
         {% else %}
         <a class="btn btn-sm btn-outline-secondary" href="/{{ lang }}/log_in">{{ fluent(key="log-in-to-clone", lang=lang) }}</a>
         {% endif %}
-    </div>
+    </header>
 
-    {% include "characters/_budget.html" %}
+    {% set b = stat_block %}
+    <section class="sheet-card" aria-label="{{ fluent(key="stat-block", lang=lang) }}">
+        <div class="attr-grid">
+            {% for row in b.attributes %}{% for a in row %}
+            <div class="attr"><span class="attr-label">{{ a.label }}</span><span class="attr-value">{{ a.aps }}</span></div>
+            {% endfor %}{% endfor %}
+        </div>
+        <div class="derived">
+            <div class="attr"><span class="attr-label">{{ fluent(key="initiative", lang=lang) | upper }}</span><span class="attr-value">{{ b.initiative }}</span></div>
+            <div class="attr"><span class="attr-label">{{ fluent(key="hero-points", lang=lang) | upper }}</span><span class="attr-value">{{ b.hero_points }}</span></div>
+        </div>
 
-    <div class="table-responsive">
-        <table class="table table-sm text-center">
-            <tr>{% for f in stat_fields %}<th scope="col">{% if f.field == "wealth" %}{{ fluent(key="wealth", lang=lang) }}{% else %}{{ f.label }}{% endif %}</th>{% endfor %}</tr>
-            <tr>{% for f in stat_fields %}<td>{{ f.aps }}</td>{% endfor %}</tr>
-        </table>
-    </div>
-    {% for f in stat_fields %}{% if f.hint %}<p class="small text-body-secondary mb-1">{% if f.field == "wealth" %}{{ fluent(key="wealth", lang=lang) }}{% else %}{{ f.label }}{% endif %}: {{ f.hint }}</p>{% endif %}{% endfor %}
-
-    {% if character.motivation %}<p><strong>{{ fluent(key="motivation", lang=lang) }}:</strong> {{ character.motivation }}</p>{% endif %}
-
-    {% for kind in kinds %}
-    {% if traits[kind] %}
-    <h2 class="h5 mt-3">{{ fluent(key="tab-" ~ kind | lower, lang=lang) }}</h2>
-    <ul class="list-group">
-        {% for tv in traits[kind] %}
-        <li class="list-group-item d-flex justify-content-between gap-2">
-            <span>
-                {{ tv.t.name }}{% if tv.aps > 0 %}: {{ tv.aps }}{% endif %}
-                {% if tv.t.level %} ({{ tv.t.level }}){% endif %}
-                {% if tv.t.subskills %} ({{ tv.t.subskills | join(sep=", ") }}){% endif %}
-                {% if tv.t.linked %}<span class="badge text-bg-light">{{ fluent(key="linked", lang=lang) }}</span>{% endif %}
-                {% if tv.description %}<br><small class="text-body-secondary">{{ tv.description | join(sep=" · ") }}</small>{% endif %}
-                {% if tv.t.notes %}<br><small class="text-body-secondary">{{ tv.t.notes }}</small>{% endif %}
-            </span>
-            <span class="text-nowrap">{% if tv.hero_points is number %}{{ tv.hero_points }} {{ fluent(key="hp", lang=lang) }}{% endif %}</span>
-        </li>
-        {% endfor %}
-    </ul>
-    {% endif %}
-    {% endfor %}
+        <dl class="stat-lines">
+            {{ self::line(label=fluent(key="tab-power", lang=lang), entries=b.powers) }}
+            {{ self::line(label=fluent(key="tab-skill", lang=lang), entries=b.skills) }}
+            {{ self::line(label=fluent(key="tab-advantage", lang=lang), entries=b.advantages) }}
+            {{ self::line(label=fluent(key="tab-drawback", lang=lang), entries=b.drawbacks) }}
+            {% for field in ["alter_ego", "motivation", "occupation"] %}
+            {% if character[field] %}
+            <dt>{{ fluent(key=field | replace(from="_", to="-"), lang=lang) }}</dt>
+            <dd>{{ character[field] }}</dd>
+            {% endif %}
+            {% endfor %}
+            <dt>{{ fluent(key="wealth", lang=lang) }}</dt>
+            <dd>{{ character.wealth }}</dd>
+            {{ self::line(label=fluent(key="equipment", lang=lang), entries=b.equipment) }}
+        </dl>
+        {% if b.any_linked %}<p class="linked-note mt-2 mb-0">* {{ fluent(key="linked", lang=lang) }}</p>{% endif %}
+    </section>
 
     {% for field in ["background", "description", "personality"] %}
     {% if character[field] %}
-    <h2 class="h5 mt-3">{{ fluent(key=field, lang=lang) }}</h2>
-    <p style="white-space: pre-line">{{ character[field] }}</p>
+    <section class="mt-4">
+        <h2 class="h5">{{ fluent(key=field, lang=lang) }}</h2>
+        <p class="prose">{{ character[field] }}</p>
+    </section>
     {% endif %}
     {% endfor %}
-</div>
+
+    <details class="mt-4">
+        <summary>{{ fluent(key="ability-details", lang=lang) }}</summary>
+        {% for f in stat_fields %}{% if f.hint %}<p class="small text-body-secondary mb-1">{% if f.field == "wealth" %}{{ fluent(key="wealth", lang=lang) }}{% else %}{{ f.label }}{% endif %}: {{ f.hint }}</p>{% endif %}{% endfor %}
+        {% for kind in kinds %}
+        {% if traits[kind] %}
+        <h3 class="h6 mt-3">{{ fluent(key="tab-" ~ kind | lower, lang=lang) }}</h3>
+        <ul class="list-group">
+            {% for tv in traits[kind] %}
+            <li class="list-group-item d-flex justify-content-between gap-2">
+                <span>
+                    {{ tv.t.name }}{% if tv.aps > 0 %}: {{ tv.aps }}{% endif %}{% if tv.t.level %} ({{ tv.t.level }}){% endif %}
+                    {% if tv.description %}<br><small class="text-body-secondary">{{ tv.description | join(sep=" · ") }}</small>{% endif %}
+                    {% if tv.t.notes %}<br><small class="text-body-secondary">{{ tv.t.notes }}</small>{% endif %}
+                </span>
+                <span class="text-nowrap">{% if tv.hero_points is number %}{{ tv.hero_points }} {{ fluent(key="hp", lang=lang) }}{% endif %}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% endfor %}
+    </details>
+
+    <details class="mt-3">
+        <summary>{{ fluent(key="hero-point-costs", lang=lang) }}</summary>
+        {% include "characters/_budget.html" %}
+    </details>
+
+    <!-- Plain-text stat block for copying -->
+    <textarea id="stat-block-text" class="visually-hidden" aria-hidden="true" tabindex="-1" readonly>{{ character.name | upper }}
+{% for row in b.attributes %}{% for a in row %}{{ a.label | title }}: {{ a.aps }}{% if not loop.last %}  {% endif %}{% endfor %}
+{% endfor %}{{ fluent(key="initiative", lang=lang) }}: {{ b.initiative }}  {{ fluent(key="hero-points", lang=lang) }}: {{ b.hero_points }}
+{{ self::text_line(label=fluent(key="tab-power", lang=lang), entries=b.powers) }}{{ self::text_line(label=fluent(key="tab-skill", lang=lang), entries=b.skills) }}{{ self::text_line(label=fluent(key="tab-advantage", lang=lang), entries=b.advantages) }}{{ self::text_line(label=fluent(key="tab-drawback", lang=lang), entries=b.drawbacks) }}{{ self::text_line(label=fluent(key="equipment", lang=lang), entries=b.equipment) }}{% for field in ["alter_ego", "motivation", "occupation"] %}{% if character[field] %}{{ fluent(key=field | replace(from="_", to="-"), lang=lang) }}: {{ character[field] }}
+{% endif %}{% endfor %}{{ fluent(key="wealth", lang=lang) }}: {{ character.wealth }}{% if b.any_linked %}
+* {{ fluent(key="linked", lang=lang) }}{% endif %}</textarea>
+</article>
 {% endblock content %}
+
+{% block scripts %}
+<script>
+    (() => {
+        const button = document.getElementById("copy-stat-block");
+        const text = document.getElementById("stat-block-text").value;
+        button.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch (e) {
+                const area = document.getElementById("stat-block-text");
+                area.select();
+                document.execCommand("copy");
+            }
+            const label = button.textContent;
+            button.textContent = button.dataset.copied;
+            setTimeout(() => (button.textContent = label), 1500);
+        });
+    })();
+</script>
+{% endblock scripts %}

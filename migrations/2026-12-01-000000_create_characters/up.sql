@@ -5,6 +5,7 @@ CREATE TABLE characters (
     name VARCHAR(128) NOT NULL,
     alter_ego VARCHAR(128) NOT NULL DEFAULT '',
     motivation VARCHAR(128) NOT NULL DEFAULT '',
+    occupation VARCHAR(128) NOT NULL DEFAULT '',
     background TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
     personality TEXT NOT NULL DEFAULT '',

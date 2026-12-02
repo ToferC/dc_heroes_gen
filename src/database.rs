@@ -39,7 +39,7 @@ pub fn init() {
 
     match admin {
         // Checking admin and if not, add default data structures
-        Ok(u) => println!("Admin exists {:?} - bypass setup", &u),
+        Ok(u) => println!("Admin {} exists - bypass setup", u.user_name),
         Err(_e) => {
 
             let admin_data = UserData {
@@ -53,7 +53,7 @@ pub fn init() {
             let admin = User::create(admin_data)
                 .expect("Unable to create admin");
         
-            println!("Admin created: {:?}", &admin);
+            println!("Admin created: {}", admin.user_name);
 
             let environment = env::var("ENVIRONMENT");
             
@@ -75,7 +75,7 @@ pub fn init() {
                 let user = User::create(user_data)
                     .expect("Unable to create user");
 
-                println!("User created: {:?}", &user);
+                println!("User created: {}", user.user_name);
             }
         }
     }

@@ -18,6 +18,7 @@ diesel::table! {
         name -> Varchar,
         alter_ego -> Varchar,
         motivation -> Varchar,
+        occupation -> Varchar,
         background -> Text,
         description -> Text,
         personality -> Text,

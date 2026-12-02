@@ -319,6 +319,7 @@ pub async fn view_character(
     insert_budget(&mut ctx, &sheet.cost(), false);
     ctx.insert("can_edit", &is_owner(user.as_ref(), &sheet.character));
     ctx.insert("signed_in", &user.is_some());
+    ctx.insert("stat_block", &sheet.stat_block());
     render(&data, "characters/view.html", &ctx)
 }
 

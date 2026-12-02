@@ -206,6 +206,35 @@ pub fn ability_cost(
     Some(purchase(base_cost, fc, aps))
 }
 
+fn link(ability: &Ability) -> Option<Attribute> {
+    match ability.kind {
+        AbilityKind::Power => catalog::power(&ability.name).and_then(|p| p.link),
+        AbilityKind::Skill => catalog::skill(&ability.name).map(|s| s.link),
+    }
+}
+
+/// APs a Power or Skill is used at: its Link Attribute's APs when linked.
+pub fn aps_used(ability: &Ability, attributes: &Attributes) -> u32 {
+    match (ability.linked, link(ability)) {
+        (true, Some(attribute)) => attributes.get(attribute),
+        _ => ability.aps,
+    }
+}
+
+/// Initiative: DEX + INT + INFL, +2 for Lightning Reflexes, +2 for Martial Artist and
+/// + Superspeed's APs.
+pub fn initiative(build: &Build) -> u32 {
+    let a = &build.attributes;
+    let has = |kind, name: &str| build.abilities.iter()
+        .find(|ab| ab.kind == kind && ab.name.eq_ignore_ascii_case(name) && aps_used(ab, a) > 0);
+    let lightning_reflexes = build.advantages.iter().any(|p| p.name.eq_ignore_ascii_case("Lightning Reflexes"));
+    let superspeed = has(AbilityKind::Power, "Superspeed").map_or(0, |ab| aps_used(ab, a));
+
+    a.dex.saturating_add(a.int).saturating_add(a.infl).saturating_add(superspeed)
+        + if lightning_reflexes { 2 } else { 0 }
+        + if has(AbilityKind::Skill, "Martial Artist").is_some() { 2 } else { 0 }
+}
+
 pub fn cost(build: &Build) -> CostSheet {
     let mut warnings = Vec::new();
     let mut items = Vec::new();
@@ -335,6 +364,29 @@ mod tests {
         };
         let sheet = cost(&build);
         assert_eq!(sheet.spent, i32::MAX);
+    }
+
+    #[test]
+    fn initiative_matches_shadow_lass() {
+        // DEX 7 + INT 5 + INFL 5 + Martial Artist 2 = 19, as published.
+        let build = Build {
+            attributes: Attributes { dex: 7, int: 5, infl: 5, ..Default::default() },
+            abilities: vec![skill("Martial Artist", 6)],
+            ..Default::default()
+        };
+        assert_eq!(initiative(&build), 19);
+    }
+
+    #[test]
+    fn initiative_adds_lightning_reflexes_and_superspeed() {
+        let build = Build {
+            attributes: Attributes { dex: 5, int: 3, infl: 3, ..Default::default() },
+            abilities: vec![Ability { linked: true, ..power("Superspeed", 0) }],
+            advantages: vec![pick("Lightning Reflexes", None)],
+            ..Default::default()
+        };
+        // 11 + linked Superspeed (DEX 5) + 2.
+        assert_eq!(initiative(&build), 18);
     }
 
     #[test]

@@ -83,10 +83,17 @@ impl From<&AttributeAps> for Attributes {
 #[diesel(table_name = characters)]
 pub struct CharacterData {
     pub name: String,
+    #[serde(default)]
     pub alter_ego: String,
+    #[serde(default)]
     pub motivation: String,
+    #[serde(default)]
+    pub occupation: String,
+    #[serde(default)]
     pub background: String,
+    #[serde(default)]
     pub description: String,
+    #[serde(default)]
     pub personality: String,
     pub budget: i32,
     pub wealth: i32,
@@ -101,7 +108,7 @@ pub struct CharacterData {
 impl CharacterData {
     pub fn validate(&self) -> Result<(), CustomError> {
         check(!self.name.trim().is_empty(), "A character needs a name")?;
-        for (label, text) in [("Name", &self.name), ("Alter ego", &self.alter_ego), ("Motivation", &self.motivation)] {
+        for (label, text) in [("Name", &self.name), ("Alter ego", &self.alter_ego), ("Motivation", &self.motivation), ("Occupation", &self.occupation)] {
             check_len(label, text, MAX_NAME)?;
         }
         for (label, text) in [("Background", &self.background), ("Description", &self.description), ("Personality", &self.personality)] {
@@ -121,6 +128,7 @@ impl CharacterData {
             name: name.trim().to_owned(),
             alter_ego: String::new(),
             motivation: String::new(),
+            occupation: String::new(),
             background: String::new(),
             description: String::new(),
             personality: String::new(),
@@ -354,13 +362,9 @@ impl Trait {
     /// APs the trait is used at: its Link Attribute's APs when linked.
     pub fn aps_used(&self, attributes: &Attributes) -> i32 {
         let d = &self.data;
-        let link = match d.kind {
-            TraitKind::Power => catalog::power(&d.name).and_then(|p| p.link),
-            TraitKind::Skill => catalog::skill(&d.name).map(|s| s.link),
-            _ => None,
-        };
-        match (d.linked, link) {
-            (true, Some(attribute)) => attributes.get(attribute) as i32,
+        match d.kind {
+            TraitKind::Power => cost::aps_used(&d.ability(AbilityKind::Power), attributes) as i32,
+            TraitKind::Skill => cost::aps_used(&d.ability(AbilityKind::Skill), attributes) as i32,
             _ => d.aps,
         }
     }

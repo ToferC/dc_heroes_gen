@@ -54,7 +54,7 @@ fn details(name: &str, strength: &str) -> Vec<(&'static str, String)> {
     let mut form: Vec<_> = ["dexterity", "body", "intelligence", "will", "mind", "influence", "aura", "spirit"]
         .iter().map(|f| (*f, "2".to_owned())).collect();
     form.extend([
-        ("name", name.to_owned()), ("alter_ego", String::new()), ("motivation", String::new()),
+        ("name", name.to_owned()), ("alter_ego", String::new()), ("motivation", String::new()), ("occupation", String::new()),
         ("background", String::new()), ("description", String::new()), ("personality", String::new()),
         ("budget", "500".to_owned()), ("wealth", "0".to_owned()), ("strength", strength.to_owned()),
         ("public", "true".to_owned()),

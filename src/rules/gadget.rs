@@ -111,6 +111,28 @@ impl GadgetDesign {
             GadgetDesign::Omni(o) => &o.name,
         }
     }
+
+    /// Stat block form, e.g. "Machinegun [Body: 6, AV: 5, EV: 5, Range: 5, Ammo: 10, R#: 2]".
+    /// R# 0 (never breaks down) is not listed, as in the books.
+    pub fn summary(&self) -> String {
+        let reliability = |r: u32| (r > 0).then(|| format!("R#: {r}"));
+        let parts: Vec<String> = match self {
+            GadgetDesign::Standard(g) => g.attributes.iter()
+                .map(|a| format!("{:?}: {}", a.attribute, a.aps))
+                .chain(g.abilities.iter().map(|a| format!("{}: {}", a.name, a.aps)))
+                .chain([("AV", g.av), ("EV", g.ev), ("Range", g.range)].into_iter()
+                    .filter(|(_, aps)| *aps > 0)
+                    .map(|(label, aps)| format!("{label}: {aps}")))
+                .chain(g.ammo.map(|ammo| format!("Ammo: {ammo}")))
+                .chain(reliability(g.reliability))
+                .collect(),
+            GadgetDesign::Omni(o) => {
+                let ranges: String = o.ranges.iter().map(|r| format!("{r:?}")).collect();
+                [format!("Omni-Gadget {ranges}: {}", o.aps)].into_iter().chain(reliability(o.reliability)).collect()
+            }
+        };
+        format!("{} [{}]", self.name(), parts.join(", "))
+    }
 }
 
 fn div_ceil(n: i32, d: i32) -> i32 {
@@ -305,6 +327,23 @@ mod tests {
         let mut warnings = vec![];
         gadget_cost(&GadgetDesign::Omni(OmniGadget { name: "X".into(), aps: 5, reliability: 5, ranges: vec![OmniRange::D] }), &mut warnings);
         assert_eq!(warnings, ["X: Range D requires Range A or B"]);
+    }
+
+    #[test]
+    fn summarizes_like_the_books() {
+        let machinegun = GadgetDesign::Standard(Gadget {
+            name: "Machinegun".into(), reliability: 2, taken_away: true,
+            attributes: vec![attr(Attribute::Body, 6)],
+            av: 5, ev: 5, range: 5, ammo: Some(10),
+            ..Default::default()
+        });
+        assert_eq!(machinegun.summary(), "Machinegun [Body: 6, AV: 5, EV: 5, Range: 5, Ammo: 10, R#: 2]");
+        let bracers = GadgetDesign::Standard(Gadget {
+            name: "Wrist Bracers".into(), reliability: 0, attributes: vec![attr(Attribute::Body, 10)], ..Default::default()
+        });
+        assert_eq!(bracers.summary(), "Wrist Bracers [Body: 10]");
+        let fan = GadgetDesign::Omni(OmniGadget { name: "Fan".into(), aps: 10, reliability: 5, ranges: vec![OmniRange::A, OmniRange::C] });
+        assert_eq!(fan.summary(), "Fan [Omni-Gadget AC: 10, R#: 5]");
     }
 
     #[test]
