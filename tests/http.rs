@@ -146,6 +146,21 @@ async fn only_creators_edit_and_others_view_or_clone_public_characters() {
     assert_eq!(Character::get_by_id(public.id).unwrap().data.attributes.strength, 6);
     assert_eq!(send(&app, update(details(&public.data.name, "1000"))).await.status(), StatusCode::BAD_REQUEST);
     assert_eq!(send(&app, update(details("  ", "6"))).await.status(), StatusCode::BAD_REQUEST);
+    let with = |extra: [(&'static str, &str); 2]| {
+        let mut form = details(&public.data.name, "6");
+        form.extend(extra.map(|(k, v)| (k, v.to_owned())));
+        form
+    };
+    let ok = send(&app, update(with([("hero_points", ""), ("image_url", " ")]))).await;
+    assert_eq!(ok.status(), StatusCode::OK);
+    let saved = Character::get_by_id(public.id).unwrap().data;
+    assert_eq!((saved.hero_points, saved.image_url), (None, None), "blank optional fields are unset");
+    let ok = send(&app, update(with([("hero_points", "60"), ("image_url", "https://example.com/zephyr.png")]))).await;
+    assert_eq!(ok.status(), StatusCode::OK);
+    let saved = Character::get_by_id(public.id).unwrap().data;
+    assert_eq!((saved.hero_points, saved.image_url.as_deref()), (Some(60), Some("https://example.com/zephyr.png")));
+    let bad = send(&app, update(with([("hero_points", "60"), ("image_url", "javascript:alert(1)")]))).await;
+    assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
     let res = send(&app, as_user(test::TestRequest::post().uri(&format!("/en/trait/{}", flight.id)).set_form([("aps", "1000")]), &alice_cookie)).await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
 

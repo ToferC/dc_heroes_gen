@@ -45,6 +45,18 @@
     }
     .linked-note { font-size: .85rem; color: var(--bs-secondary-color); }
 
+    .sheet-top { display: grid; gap: 1rem; }
+    @media (min-width: 768px) {
+        .sheet-top.has-image { grid-template-columns: minmax(0, 1fr) minmax(12rem, 20rem); align-items: start; }
+    }
+    .portrait { margin: 0; }
+    .portrait img {
+        width: 100%; max-height: 32rem; object-fit: contain;
+        border-radius: 1rem; border: 1px solid var(--bs-border-color);
+        background: var(--bs-tertiary-bg);
+    }
+    @media (max-width: 767.98px) { .portrait { order: -1; } .portrait img { max-height: 20rem; } }
+
     .sheet details > summary { cursor: pointer; font-weight: 600; padding: .25rem 0; }
     .prose { white-space: pre-line; }
 </style>
@@ -70,6 +82,7 @@
     </header>
 
     {% set b = stat_block %}
+    <div class="sheet-top{% if character.image_url %} has-image{% endif %}">
     <section class="sheet-card" aria-label="{{ fluent(key="stat-block", lang=lang) }}">
         <div class="attr-grid">
             {% for row in b.attributes %}{% for a in row %}
@@ -98,6 +111,12 @@
         </dl>
         {% if b.any_linked %}<p class="linked-note mt-2 mb-0">* {{ fluent(key="linked", lang=lang) }}</p>{% endif %}
     </section>
+    {% if character.image_url %}
+    <figure class="portrait" id="portrait">
+        <img src="{{ character.image_url }}" alt="{{ character.name }}" loading="lazy" referrerpolicy="no-referrer">
+    </figure>
+    {% endif %}
+    </div>
 
     {% for field in ["background", "description", "personality"] %}
     {% if character[field] %}
@@ -148,6 +167,18 @@
 {% block scripts %}
 <script>
     (() => {
+        // Hide a portrait whose image cannot load.
+        const portrait = document.getElementById("portrait");
+        if (portrait) {
+            const img = portrait.querySelector("img");
+            const hide = () => {
+                portrait.remove();
+                document.querySelector(".sheet-top").classList.remove("has-image");
+            };
+            img.addEventListener("error", hide);
+            if (img.complete && img.naturalWidth === 0) hide();
+        }
+
         const button = document.getElementById("copy-stat-block");
         const text = document.getElementById("stat-block-text").value;
         button.addEventListener("click", async () => {

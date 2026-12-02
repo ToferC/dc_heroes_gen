@@ -96,6 +96,11 @@ pub struct CharacterData {
     #[serde(default)]
     pub personality: String,
     pub budget: i32,
+    /// Hero Points for play; `None` uses those left unspent after design.
+    #[serde(default)]
+    pub hero_points: Option<i32>,
+    #[serde(default)]
+    pub image_url: Option<String>,
     pub wealth: i32,
     /// Parsed separately from forms (see `handlers::characters`).
     #[diesel(embed)]
@@ -115,6 +120,15 @@ impl CharacterData {
             check_len(label, text, MAX_TEXT)?;
         }
         check_range("Budget", self.budget, MAX_HERO_POINTS)?;
+        if let Some(hero_points) = self.hero_points {
+            check_range("Hero Points", hero_points, MAX_HERO_POINTS)?;
+        }
+        if let Some(url) = &self.image_url {
+            check_len("Image URL", url, 512)?;
+            let scheme_ok = url.starts_with("https://") || url.starts_with("http://");
+            let plain = !url.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '\\'));
+            check(scheme_ok && plain, "Image URL must be a plain http(s):// address")?;
+        }
         check_range("Wealth", self.wealth, MAX_APS)?;
         let a = &self.attributes;
         for aps in [a.dexterity, a.strength, a.body, a.intelligence, a.will, a.mind, a.influence, a.aura, a.spirit] {
@@ -133,10 +147,18 @@ impl CharacterData {
             description: String::new(),
             personality: String::new(),
             budget: DEFAULT_HERO_POINTS as i32,
+            hero_points: None,
+            image_url: None,
             wealth: 0,
             attributes: AttributeAps::default(),
             public: false,
         }
+    }
+
+    /// Trims optional fields, treating blanks as unset.
+    pub fn normalized(mut self) -> Self {
+        self.image_url = self.image_url.map(|u| u.trim().to_owned()).filter(|u| !u.is_empty());
+        self
     }
 
     /// Background, Description and Personality written.
@@ -572,6 +594,16 @@ mod tests {
         assert_eq!(build.attributes.body, 5);
         assert_eq!(build.abilities[0].aps, 8);
         assert_eq!(build.advantages[0].level.as_deref(), Some("Low"));
+    }
+
+    #[test]
+    fn image_urls_must_be_plain_http_addresses() {
+        let with = |url: &str| CharacterData { image_url: Some(url.to_owned()), ..CharacterData::new("X") }.normalized();
+        assert!(with("https://example.com/shadow-lass.png").validate().is_ok());
+        assert!(with("  ").image_url.is_none());
+        for bad in ["javascript:alert(1)", "data:image/png;base64,AAAA", "https://x.com/a\" onerror=\"x", "ftp://x.com/a.png"] {
+            assert!(with(bad).validate().is_err(), "{bad}");
+        }
     }
 
     #[test]

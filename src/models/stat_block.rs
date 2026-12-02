@@ -19,7 +19,7 @@ pub struct StatBlock {
     /// Physical, Mental and Mystical rows of Action, Effect and Resistance Attributes.
     pub attributes: Vec<Vec<StatValue>>,
     pub initiative: u32,
-    /// Hero Points left unspent after design.
+    /// Hero Points for play: as set, or those left unspent after design.
     pub hero_points: i32,
     pub powers: Vec<String>,
     pub skills: Vec<String>,
@@ -96,7 +96,7 @@ impl CharacterSheet {
                 .map(|row| row.iter().map(|a| StatValue { label: a.label(), aps: attributes.get(*a) }).collect())
                 .collect(),
             initiative: cost::initiative(&build),
-            hero_points: cost::cost(&build).remaining.max(0),
+            hero_points: self.character.data.hero_points.unwrap_or_else(|| cost::cost(&build).remaining.max(0)),
             powers: of(TraitKind::Power).map(|t| ability(t, attributes)).collect(),
             skills: of(TraitKind::Skill).map(|t| ability(t, attributes)).collect(),
             advantages: advantages(&of(TraitKind::Advantage).collect::<Vec<_>>()),
@@ -154,12 +154,20 @@ mod tests {
             vec![("INFL", 5), ("AURA", 4), ("SPIRIT", 3)],
         ]);
         assert_eq!(block.initiative, 19);
+        assert_eq!(block.hero_points, 0, "over budget: nothing unspent");
         assert_eq!(block.powers, ["Darkness: 15", "Ultra Vision: 10"]);
         assert_eq!(block.skills, ["Martial Artist: 6"]);
         assert_eq!(block.advantages, ["Connection: Legion of Superheroes (High), Government of Talok VIII (High), United Planets Governments (Low)"]);
         assert_eq!(block.drawbacks, ["Married"]);
         assert_eq!(block.equipment, ["Wrist Bracers [Body: 10]"]);
         assert!(!block.any_linked);
+    }
+
+    #[test]
+    fn hero_points_can_be_set_for_play() {
+        let mut sheet = shadow_lass();
+        sheet.character.data.hero_points = Some(60);
+        assert_eq!(sheet.stat_block().hero_points, 60);
     }
 
     #[test]

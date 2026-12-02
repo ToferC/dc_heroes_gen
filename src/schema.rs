@@ -23,6 +23,8 @@ diesel::table! {
         description -> Text,
         personality -> Text,
         budget -> Int4,
+        hero_points -> Nullable<Int4>,
+        image_url -> Nullable<Varchar>,
         wealth -> Int4,
         dexterity -> Int4,
         strength -> Int4,

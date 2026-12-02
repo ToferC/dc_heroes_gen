@@ -366,7 +366,7 @@ pub async fn update_character(
     let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
     let character = owned(&user, Character::get_by_slug(&slug)?)?;
 
-    let mut form: CharacterData = serde_html_form::from_bytes(&body)?;
+    let mut form: CharacterData = serde_html_form::from_bytes::<CharacterData>(&body)?.normalized();
     form.attributes = serde_html_form::from_bytes::<AttributeAps>(&body)?;
     Character::update(character.id, &form)?;
 

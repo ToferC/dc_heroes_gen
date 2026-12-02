@@ -10,6 +10,9 @@ CREATE TABLE characters (
     description TEXT NOT NULL DEFAULT '',
     personality TEXT NOT NULL DEFAULT '',
     budget INT NOT NULL DEFAULT 500 CHECK (budget >= 0),
+    -- Hero Points for play; NULL means those left unspent after design.
+    hero_points INT CHECK (hero_points >= 0),
+    image_url VARCHAR(512),
     wealth INT NOT NULL DEFAULT 0 CHECK (wealth >= 0),
     dexterity INT NOT NULL DEFAULT 2 CHECK (dexterity >= 0),
     strength INT NOT NULL DEFAULT 2 CHECK (strength >= 0),

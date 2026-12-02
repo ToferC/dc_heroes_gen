@@ -256,3 +256,7 @@ copy-stat-block = Copy stat block
 copied = Copied!
 ability-details = Ability details
 hero-point-costs = Hero Point costs
+play-hero-points = Hero Points for play
+play-hero-points-help = Blank uses those left unspent.
+unspent = Unspent
+image-url = Image URL

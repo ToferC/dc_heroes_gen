@@ -256,3 +256,7 @@ copy-stat-block = Copier la fiche
 copied = Copié!
 ability-details = Détails des capacités
 hero-point-costs = Coûts en points de héros
+play-hero-points = Points de héros en jeu
+play-hero-points-help = Vide : les points non dépensés.
+unspent = Non dépensés
+image-url = URL de l'image

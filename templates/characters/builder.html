@@ -54,6 +54,18 @@
                         <label class="form-label" for="budget-input">{{ fluent(key="base-budget", lang=lang) }}</label>
                         <input class="form-control" id="budget-input" type="number" min="0" max="100000" name="budget" value="{{ character.budget }}" placeholder="{{ default_budget }}">
                     </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="hero_points">{{ fluent(key="play-hero-points", lang=lang) }}</label>
+                        <input class="form-control" id="hero_points" type="number" min="0" max="100000" name="hero_points"
+                               value="{{ character.hero_points | default(value="") }}" placeholder="{{ fluent(key="unspent", lang=lang) }}"
+                               aria-describedby="hero-points-help">
+                        <small id="hero-points-help" class="form-text">{{ fluent(key="play-hero-points-help", lang=lang) }}</small>
+                    </div>
+                    <div class="col-md-9">
+                        <label class="form-label" for="image_url">{{ fluent(key="image-url", lang=lang) }}</label>
+                        <input class="form-control" id="image_url" type="url" name="image_url" maxlength="512"
+                               value="{{ character.image_url | default(value="") }}" placeholder="https://…" pattern="https?://.+">
+                    </div>
                     <div class="col-6 col-md-3 d-flex align-items-end">
                         <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" role="switch" id="public" name="public" value="true"{% if character.public %} checked{% endif %}>
