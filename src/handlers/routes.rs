@@ -4,11 +4,12 @@ use crate::handlers::*;
 
 pub fn configure_services(config: &mut web::ServiceConfig) {
     config
+        // Before "/{lang}", which would otherwise match "/health".
+        .service(health)
         // base
         .service(index)
         .service(about)
         .service(raw_index)
-        .service(health)
         .service(toggle_language)
         .service(toggle_language_index)
         .service(toggle_language_two)
