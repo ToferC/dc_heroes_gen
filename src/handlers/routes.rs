@@ -8,6 +8,7 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(index)
         .service(about)
         .service(raw_index)
+        .service(health)
         .service(toggle_language)
         .service(toggle_language_index)
         .service(toggle_language_two)

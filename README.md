@@ -31,6 +31,15 @@ cargo test -- --include-ignored  # plus database and HTTP access-control tests (
 ## Docker
 
 ```sh
-docker compose up -d db
-docker compose up --build
+cp .env.example .env      # set COOKIE_SECRET_KEY, SENDGRID_API_KEY, ADMIN_*, POSTGRES_PASSWORD
+docker compose up -d --build
+curl http://localhost:8080/health   # "ok" once the database answers
 ```
+
+- The image is a two-stage build: a small Debian runtime with only `libpq5`, `libssl3`,
+  CA certificates and `curl`, running as a non-root user with a health check on `/health`.
+- Migrations run automatically at startup; Postgres data lives in the `db-data` volume.
+- The image defaults to `ENVIRONMENT=production`, which marks the session cookie Secure:
+  serve it behind HTTPS (a reverse proxy or your platform's load balancer). For plain-HTTP
+  local testing set `ENVIRONMENT=test` in `.env`.
+- `HOST` and `PORT` choose the listening address (the image uses `0.0.0.0:8080`).

@@ -1,28 +1,34 @@
-version: "3.9"
-
+# Local or single-host deployment: Postgres plus the app.
+# Put secrets in .env (see .env.example); terminate HTTPS in front of port 8080.
 services:
   db:
-    image: postgres:latest
-    restart: always
+    image: postgres:16
+    restart: unless-stopped
     environment:
-      - POSTGRES_USER=chris
-      - POSTGRES_PASSWORD=12345
-      - POSTGRES_DB=dc_heroes_gen
-    ports:
-    - 5432:5432
+      POSTGRES_USER: ${POSTGRES_USER:-dc_heroes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-dc_heroes}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-  dc_heroes_gen:
-    build:
-      dockerfile: Dockerfile
-      context: .
-    restart: always
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
     environment:
-      - HOST=0.0.0.0
-      - PORT=8080
-      - DATABASE_URL=postgres://chris:12345@db/dc_heroes_gen?sslmode=disable
-    env_file:
-      - .env
+      # Overrides any DATABASE_URL in .env, which is for running outside Docker.
+      DATABASE_URL: postgres://${POSTGRES_USER:-dc_heroes}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-dc_heroes}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     ports:
-      - 8080:8080
+      - "8080:8080"
+
+volumes:
+  db-data:

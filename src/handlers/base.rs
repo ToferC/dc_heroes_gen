@@ -43,3 +43,16 @@ pub async fn about(
     HttpResponse::Ok().body(rendered)
 
 }
+
+/// Liveness and readiness: 200 when the database answers, 503 otherwise.
+#[get("/health")]
+pub async fn health() -> impl Responder {
+    use diesel::RunQueryDsl;
+    let database_ok = crate::database::connection()
+        .map(|mut conn| diesel::sql_query("SELECT 1").execute(&mut conn).is_ok())
+        .unwrap_or(false);
+    match database_ok {
+        true => HttpResponse::Ok().body("ok"),
+        false => HttpResponse::ServiceUnavailable().body("database unavailable"),
+    }
+}

@@ -1,47 +1,31 @@
-# Build Stage
+# syntax=docker/dockerfile:1
 
-FROM rust:bookworm AS builder
-
-RUN rustup target add x86_64-unknown-linux-musl
-RUN apt update && apt install -y musl-tools musl-dev  \
-    libclang-dev libssl-dev openssl
-
-RUN cargo install diesel_cli --no-default-features --features postgres
-
+# Build: the Rust image already has the libpq and OpenSSL headers the build links against.
+FROM rust:1-bookworm AS builder
 WORKDIR /app
-
 COPY . .
-COPY Cargo.toml Cargo.lock ./
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/app/target \
+    cargo build --release --locked \
+    && cp target/release/dc_heroes_gen /usr/local/bin/dc_heroes_gen
 
-# Source code and migrations
-COPY src src
-COPY migrations migrations
-COPY i18n i18n
-
-RUN cargo build --release
-
-# Final Stage
+# Run: only the shared libraries the binary needs, CA certificates for outbound HTTPS
+# (SendGrid, Google), and curl for the health check. Migrations, static files and
+# translations are compiled into the binary; templates are read at startup.
 FROM debian:bookworm-slim
-
-# install dependencies
-RUN apt-get update && apt-get install -y \
-    libclang-dev \
-    libpq-dev \
-    libssl-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-# Add 'rusty' user group we want container to run as
-RUN groupadd -r rusty && useradd --no-log-init -r -g rusty rusty
-
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpq5 libssl3 ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --user-group --no-create-home app
 WORKDIR /app
-
-# --chown=<user>:<group>
-COPY --from=builder /app/target/release/dc_heroes_gen .
-
+COPY --from=builder /usr/local/bin/dc_heroes_gen /usr/local/bin/dc_heroes_gen
 COPY templates templates
-COPY i18n i18n
-
-USER rusty
+ENV HOST=0.0.0.0 \
+    PORT=8080 \
+    ENVIRONMENT=production
+USER app
 EXPOSE 8080
-
-CMD ["./dc_heroes_gen"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/health" || exit 1
+CMD ["dc_heroes_gen"]

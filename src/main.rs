@@ -29,11 +29,9 @@ async fn main() -> std::io::Result<()> {
         Err(_) => String::from("test"),
     };
 
-    let (host, port) = if environment == "production" {
-        (env::var("HOST").unwrap(), env::var("PORT").unwrap())
-    } else {
-        (String::from("127.0.0.1"), String::from("8080"))
-    };
+    // Containers set HOST=0.0.0.0; local runs stay on loopback.
+    let host = env::var("HOST").unwrap_or_else(|_| String::from("127.0.0.1"));
+    let port = env::var("PORT").unwrap_or_else(|_| String::from("8080"));
 
     let cookie_secret = env::var("COOKIE_SECRET_KEY").expect("Unable to find secret key");
 

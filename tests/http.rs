@@ -87,6 +87,8 @@ async fn only_creators_edit_and_others_view_or_clone_public_characters() {
     let get = |uri: String| test::TestRequest::get().uri(&uri);
     let as_user = |req: test::TestRequest, cookie: &Cookie<'static>| req.cookie(cookie.clone());
 
+    assert_eq!(send(&app, get("/health".to_owned())).await.status(), StatusCode::OK);
+
     // Anonymous: public characters are open, private ones and editing are not.
     assert_eq!(send(&app, get(format!("/en/character/{}", public.slug))).await.status(), StatusCode::OK);
     assert_eq!(location(&send(&app, get(format!("/en/character/{}", secret.slug))).await), "/en/not_found");
