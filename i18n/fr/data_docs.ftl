@@ -1,12 +1,11 @@
 hello-world = Hello World
-welcome-to = Welcome to Data Docs
+welcome-to = Welcome to the DC Heroes Character Generator
 
 ## General Section
 
-data-docs = Data Docs
--app-name = Data Docs
-app-description = { -app-name } is a learning project and experiment in constructing organizational documents as native data structures.
-app-mvp = Data Docs MVP
+app-name = DC Heroes Character Generator
+-app-name-extra = DC Heroes Character Generator
+app-description = { -app-name-extra } builds and costs characters for the DC Heroes RPG, 3rd edition.
 -user-support-email = usersupport@intersectional-data.ca
 
 ## Base & Navbar
@@ -20,9 +19,13 @@ login = Log in
 register = Register
 
 ## Footer
-footer-1 = Please note that this work is a learning project and experiment in using work documentation as native data.
-available-licence = The Data Docs project is available on GitHub under an MIT licence here:
-developed-by = Developed by ToferC 2022
+footer-1 = This is a fan project. DC Heroes is a trademark of its respective owners; no claim is made on any DC Heroes material.
+available-licence = The { -app-name-extra } project is available on GitHub under an MIT licence here:
+developed-by = Developed by ToferC 2026
+
+## Index
+view = View
+search-results-for = Résultats de recherche pour
 
 ## Login Page
 email-address = Email address
@@ -32,9 +35,10 @@ password = Password
 password-placeholder = Your password...
 password-helper = Your password (at least 12 characters long).
 forgot-password = I forgot my password
+login-need-explanation = Here is how you log in
 
 ## Register Page
-register-to-app = Register to { -app-name }
+register-to-app = Register to { -app-name-extra }
 why-register = You need to register an account to create and manage documents.
 register-email-helper = Enter the email address you want to use to log in.
 user-name = User name
@@ -74,6 +78,7 @@ send-reset-email = Send Password Reset Email
 ## User
 
 ## User Page
+my-characters = My Characters
 user-profile-for = User profile for:
 user-details = User details and account management.
 account-options = Account Options
@@ -83,7 +88,7 @@ reset-password = Reset Password
 your-managed-communities = Your managed communities
 community = Community
 community-colon = Community:
-private = Private
+private = Privé
 open = Open
 created = Created:
 data-use = Data Use:
@@ -125,12 +130,14 @@ communities = Communities
 
 ## User Index
 user = User
-active-users = Active users on { -app-name }
+active-users = Active users on { -app-name-extra }
 email = Email
 role = Role
 link = Link
+delete-button = Delete
 
 ## Email Verification
+hello = Hello and welcome to the DC Heroes Character Generator
 email-registered-with = Your email address has been registered with
 registered-in-error = If you think this is an error, please contact { -user-support-email }.
 register-instructions = If this is you, and you would like to verify your account, please enter the code below on
@@ -139,9 +146,10 @@ your-code = Your code is:
 time-limit = You have 60 minutes to enter this code to verify your account. If you need to, you can
 request-another-code = request another code
 thank-you = Thank you,
+user-support-signature = usersupport@intersectional-data.ca
 
 ## Password reset request
-password-reset-received = We received a request to reset your password on { -app-name }. If you think this is an error, please contact { -user-support-email }.
+password-reset-received = We received a request to reset your password on { -app-name-extra }. If you think this is an error, please contact { -user-support-email }.
 if-you-instructions = If this was you, You can reset your password through the following link.
 from-login-screen = from the log in screen.
 
@@ -167,3 +175,90 @@ return-main-page = return to the main page
 ## Record not found
 record-not-found = Record not found
 record-not-found-explain = The Record you are searching for is not available.
+
+## Characters
+characters = Personnages
+public-characters = Personnages publics
+no-characters = Aucun personnage pour l'instant.
+character-name = Nom du personnage
+create-character = Créer un personnage
+edit = Modifier
+delete = Supprimer
+delete-confirm = Supprimer ce personnage définitivement?
+view-sheet = Voir la fiche
+hero-points = Points de héros
+hp = PH
+spent = Dépensés
+budget = budget
+base-budget = Points de héros de base
+remaining = restants
+breakdown = Détail
+total = Total
+tab-details = Détails
+tab-attributes = Attributs et richesse
+tab-power = Pouvoirs
+tab-skill = Compétences
+tab-advantage = Avantages
+tab-drawback = Désavantages
+alter-ego = Alter ego
+motivation = Motivation
+public = Public
+background = Historique
+description = Description
+personality = Personnalité
+background-help = Chaque élément rédigé (historique, description, personnalité) ajoute 15 points de héros.
+wealth = Richesse
+aps = PA
+bc = CB
+fc = FC
+linked = Lié
+linked-to = Lié à
+level = Niveau
+notes = Notes
+add = Ajouter
+remove = Retirer
+remove-confirm = Retirer
+subskills = Sous-compétences
+subskills-help = n'en cochez que certaines pour les acheter seules (moins cher); aucune achète la compétence entière. * inutilisable sans formation.
+bonuses-limitations = Bonus et limitations
+search-power = Chercher un pouvoir…
+search-skill = Chercher une compétence…
+search-advantage = Chercher un avantage…
+search-drawback = Chercher un désavantage…
+unknown-trait = Absent du catalogue des règles
+
+## Benchmarks
+benchmarks = Repères de PA
+benchmarks-intro = Chaque PA double le précédent. Au-delà de 20 PA, les valeurs continuent de doubler.
+ap-equations = Équations des PA
+dark-mode = Basculer le mode sombre
+time = Temps
+distance = Distance
+weight = Poids
+volume = Volume
+money = Argent
+information = Information
+speed = Vitesse
+units-toggle = Basculer entre unités métriques et impériales
+metric = Métrique
+imperial = Impérial
+clone = Cloner
+log-in-to-clone = Connectez-vous pour cloner
+actions = Actions
+search-characters = Chercher des personnages
+search-characters-help = Nom, alter ego, pouvoir, compétence ou avantage…
+no-results = Aucun personnage correspondant.
+occupation = Profession
+equipment = Équipement
+initiative = Initiative
+stat-block = Fiche technique
+copy-stat-block = Copier la fiche
+copied = Copié!
+ability-details = Détails des capacités
+hero-point-costs = Coûts en points de héros
+play-hero-points = Points de héros en jeu
+play-hero-points-help = Vide : les points non dépensés.
+unspent = Non dépensés
+image-url = URL de l'image
+sign-in-with-google = Se connecter avec Google
+or = ou

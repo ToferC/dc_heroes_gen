@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 
 {% block title %}
-    <title>{{ fluent(key="edit-user-admin-title", user=user.user_name, lang=lang )}}</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content={{ fluent(key="app-description", lang=lang )}}>
+    <meta name="author" content="ToferC">
+    <meta property="og:title" content={{ fluent(key="app-name", lang=lang )}}>
+        <title>{{ fluent(key="edit-user-admin-title", user=user.user_name, lang=lang )}}</title>
 {% endblock title %}
 
 {% block content %}
@@ -30,8 +35,8 @@
         <label>
             <strong>{{ fluent(key="role", lang=lang )}}</strong>
             <select name="role">
-                <option value="user" {% if user.role == "user" %}selected{% endif %}>{{ fluent(key="user", lang=lang )}}</option>
-                <option value="admin" {% if user.role == "admin" %}selected{% endif %}>{{ fluent(key="admin", lang=lang )}}</option>
+                <option value="User" {% if user.role == "user" %}selected{% endif %}>{{ fluent(key="user", lang=lang )}}</option>
+                <option value="Admin" {% if user.role == "Admin" %}selected{% endif %}>{{ fluent(key="admin", lang=lang )}}</option>
               </select>
             <small id="code_help" class="form-text text-muted">{{ fluent(key="role-helper", lang=lang )}}</small>
         </label>

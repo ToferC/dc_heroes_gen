@@ -1,30 +1,143 @@
-# Web Starter Rust
+# DC Heroes Character Generator
 
-This repo is a starter app for my Web-dev. I've probably built something similar about six times, so hopefully this forestalls a 7th.
+Build, cost and share characters for the **DC Heroes RPG, 3rd edition**. The builder prices
+every choice in Hero Points as you make it, checks it against the rules, and turns the result
+into a classic stat block you can read on any screen or paste into a forum post.
 
-- [x] Actix-Web w/ async
-- [x] Tera for templates
-- [x] Diesel accessing Postgresql DB
-- [x] User models
-- [x] Automated Admin Generation
-- [x] Authentication and sign-in
-- [x] Email verification and reset password
-- [x] Static files
-- [x] Fluent integration for i18n
+## Features
 
-## Dependencies
-* Diesel-cli
+- **Live Hero Point budget** — attributes, powers, skills (or individual subskills),
+  advantages, drawbacks, wealth and gadgets are costed with the AP Purchase Chart as you edit,
+  with an itemised breakdown and warnings for anything incomplete or over budget.
+- **Rules built in** — the full Appendix D catalog (168 powers, 14 skills, advantages,
+  drawbacks, bonuses and limitations), linking, Factor Cost modifiers, gadget Reliability,
+  Omni-Gadgets and Initiative.
+- **Classic stat block** — modelled on published write-ups, with a portrait, real-world
+  meanings of AP values (e.g. *Flight 10: 1.5 km per phase, 1,500 km in an hour*), and a
+  **Copy stat block** button for plain text.
+- **Sharing** — anyone can browse and search public characters; only a character's creator
+  can edit it; signed-in users can clone a public character into their own private copy.
+- **Search** by name, alter ego, or any power, skill, advantage or drawback.
+- **Accounts** with email verification and password reset, plus optional **Sign in with Google**.
+- **English and French**, **light and dark** themes, **metric or imperial** units.
 
-## Setup
-* Clone the repository
-* Create `.env` file with the following environmental variables:
-    * COOKIE_SECRET_KEY=MINIMUM32CHARACTERS
-    * DATABASE_URL
-    * SENDGRID_API_KEY=YOUR_API_KEY
-    * ADMIN_NAME="YOUR NAME"
-    * ADMIN_EMAIL=your@email.com
-    * ADMIN_PASSWORD=MINIMUM12CHARACTERS
-    * ENVIRONMENT=test
-* Change APP_NAME const in lib.rs to your app
-* `diesel migration run`
-* `cargo run`
+## Quick start (Docker)
+
+```sh
+cp .env.example .env        # then fill in the values described under Configuration
+docker compose up -d --build
+curl http://localhost:8080/health    # "ok" once the database answers
+```
+
+Open <http://localhost:8080>. For plain-HTTP local use, set `ENVIRONMENT=test` in `.env`
+(see [Deployment](#deployment)).
+
+## Local development
+
+Requirements: a recent stable Rust toolchain, PostgreSQL, and `libpq-dev` (Debian/Ubuntu).
+
+```sh
+cp .env.example .env        # point DATABASE_URL at your Postgres
+cargo run                   # migrations run on startup; serves http://127.0.0.1:8080
+```
+
+- Templates are read at startup: restart after editing them.
+- Translations (`i18n/*/data_docs.ftl`) and `static/` are compiled into the binary: rebuild after
+  editing them (`touch src/lib.rs` if Cargo does not notice the change).
+- `diesel_cli` is only needed to create new migrations; existing ones are embedded and applied
+  automatically.
+
+## Configuration
+
+Set in `.env` (or the environment). The app refuses to start without the required ones.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `COOKIE_SECRET_KEY` | yes | Signs and encrypts the session cookie; 64+ characters (`openssl rand -hex 32`) |
+| `DATABASE_URL` | yes* | Postgres connection URL (*Docker Compose builds it from `POSTGRES_*`) |
+| `SENDGRID_API_KEY` | yes | Sends verification and password-reset emails |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | Admin account created on first start (password 12+ characters) |
+| `ENVIRONMENT` | no | `production` marks the session cookie Secure (HTTPS only). Anything else also creates a demo user whose password is in the source code, so never deploy publicly without `production` |
+| `HOST`, `PORT` | no | Listening address; default `127.0.0.1:8080` (the Docker image uses `0.0.0.0:8080`) |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Docker only | Database credentials for Docker Compose; use a URL-safe password |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | no | Enable Sign in with Google; without all three the button is hidden |
+
+### Sign in with Google
+
+1. In Google Cloud Console, create an OAuth client of type *Web application*.
+2. Add `https://<your-domain>/auth/google/callback` as an authorized redirect URI
+   (`http://localhost:8080/auth/google/callback` for local testing).
+3. Set the three `GOOGLE_*` variables, with `GOOGLE_REDIRECT_URL` matching step 2.
+
+Google accounts are matched by Google ID, then by verified email. Linking to an account whose
+email was never verified clears its password, so nobody can keep an account registered under
+someone else's address.
+
+## Deployment
+
+- The Docker image is a two-stage build: a slim Debian runtime with only `libpq5`, `libssl3`,
+  CA certificates and `curl`, running as a non-root user, with a health check on `/health`
+  (200 `ok`, or 503 when the database is unavailable).
+- Docker Compose runs Postgres 16 with a persistent `db-data` volume and starts the app once the
+  database is healthy. The database port is not exposed outside the containers.
+- **Serve over HTTPS.** The image defaults to `ENVIRONMENT=production`, so the session cookie is
+  only sent over HTTPS. Put a reverse proxy (Caddy, nginx) or your platform's load balancer in
+  front of port 8080.
+- Docker Hub rate-limits anonymous image pulls; log in or use a registry mirror in CI.
+
+## Tests
+
+```sh
+cargo test                        # rules engine, stat block and model unit tests
+cargo test -- --include-ignored   # plus database, HTTP access-control and Google sign-in tests
+```
+
+The ignored tests need a Postgres database and the variables in `.env`. They include an
+end-to-end run of Sign in with Google against a fake identity provider that signs real ID
+tokens with a test-only key (`tests/fixtures/`).
+
+## Project layout
+
+```
+src/
+  rules/       pure game rules, no database or web code
+    ap.rs        AP Purchase Chart
+    catalog.rs   Appendix D: attributes, powers, skills, advantages, drawbacks, modifiers
+    cost.rs      character costing, linking, subskills, Initiative
+    gadget.rs    gadgets, Reliability, Omni-Gadgets, laboratories
+    benchmark.rs Benchmark APs and real-world descriptions (metric and imperial)
+  models/      Diesel models: users, characters, traits, gadgets, stat block
+  handlers/    Actix handlers: builder, characters, accounts, Google sign-in, health
+  auth.rs      signed-in user extractor
+templates/     Tera templates (htmx + Bootstrap)
+i18n/          Fluent translations (en, fr)
+migrations/    database migrations, applied at startup
+tests/         database, HTTP and Google sign-in tests
+docs/PLAN.md   implementation plan and roadmap
+```
+
+## Rules notes
+
+Where the rulebook is ambiguous or inconsistent, the app follows these choices:
+
+- **AP Purchase Chart** — encoded as its underlying rule; five printed misprints are corrected
+  (see `src/rules/ap.rs`). Factor Costs above 10 cost Factor Cost 10 plus the remainder.
+- **Tables over worked examples** — where an example disagrees with Appendix D (e.g. the
+  Batarang's Gliding costs), the table's values are used.
+- **Order of Factor Cost changes** — subskills, then linking (−2, minimum 1), then bonuses,
+  limitations and gadget Reliability (minimum 1).
+- **Initiative** — DEX + INT + INFL, +2 for Lightning Reflexes, +2 for Martial Artist, plus
+  Superspeed APs.
+- **Gadgets** — powers and skills on gadgets cannot be linked; Omni-Gadgets include Reliability.
+- **Hero Points for play** — if not set, the stat block shows Hero Points left after design.
+- **Metric units** — rounded per AP rather than converted exactly (5 APs = 100 m, 10 APs = 1.5 km).
+
+## Roadmap
+
+See [docs/PLAN.md](docs/PLAN.md). Still to come: editing bonuses and limitations in the builder,
+a gadget designer, a GraphQL API, archetypes, and French text for rule descriptions.
+
+## Licence
+
+MIT (see `LICENSE`). DC Heroes is a trademark of its respective owners; this is a fan project and
+makes no claim on any DC Heroes material.

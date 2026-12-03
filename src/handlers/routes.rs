@@ -1,103 +1,61 @@
 use actix_web::web;
 
-use crate::handlers::{
-    // base
-    index,
-    raw_index,
-    //about,
-    toggle_language,
-    toggle_language_index,
-    toggle_language_two,
-    toggle_language_three,
-
-    // admin
-    admin_edit_user,
-    admin_edit_user_post,
-
-    // errors
-    internal_server_error,
-    not_found,
-
-    // password reset
-    request_password_reset,
-    request_password_reset_post,
-    password_email_sent,
-    password_reset,
-    password_reset_post,
-
-    // login
-    login_handler,
-    login_form_input,
-    logout,
-    
-    // registration
-    register_form_input,
-    register_handler,
-    registration_error,
-
-    // email validation
-    email_verification,
-    resend_email_verification,
-    verify_code,
-
-    // users
-    user_index,
-    user_page_handler,
-    edit_user,
-    edit_user_post,
-    delete_user,
-    delete_user_handler,
-
-    //todos
-    toggle_status,
-
-};
+use crate::handlers::*;
 
 pub fn configure_services(config: &mut web::ServiceConfig) {
-    config.service(index);
-    config.service(raw_index);
-    //config.service(about);
-    config.service(toggle_language);
-    config.service(toggle_language_index);
-    config.service(toggle_language_two);
-    config.service(toggle_language_three);
-
-    // admin
-    config.service(admin_edit_user);
-    config.service(admin_edit_user_post);
-
-    // errors
-    config.service(internal_server_error);
-    config.service(not_found);
-
-    // forgot password
-    config.service(request_password_reset);
-    config.service(request_password_reset_post);
-    config.service(password_email_sent);
-    config.service(password_reset);
-    config.service(password_reset_post);
- 
-    // login and logout
-    config.service(login_handler);
-    config.service(login_form_input);
-    config.service(logout);
-
-    // registration and validation
-    config.service(register_handler);
-    config.service(register_form_input);
-    config.service(registration_error);
-    config.service(email_verification);
-    config.service(resend_email_verification);
-    config.service(verify_code);
-     
-     // users 
-     config.service(user_page_handler);
-     config.service(user_index);
-     config.service(edit_user);
-     config.service(edit_user_post);
-     config.service(delete_user);
-     config.service(delete_user_handler);
-
-     //todos
-     config.service(toggle_status);
+    config
+        // Before "/{lang}", which would otherwise match "/health".
+        .service(health)
+        // base
+        .service(index)
+        .service(about)
+        .service(raw_index)
+        .service(toggle_language)
+        .service(toggle_language_index)
+        .service(toggle_language_two)
+        .service(toggle_language_three)
+        // admin
+        .service(admin_edit_user)
+        .service(admin_edit_user_post)
+        // errors
+        .service(internal_server_error)
+        .service(not_found)
+        // password reset
+        .service(request_password_reset)
+        .service(request_password_reset_post)
+        .service(password_email_sent)
+        .service(password_reset)
+        .service(password_reset_post)
+        // login and logout
+        .service(login_handler)
+        .service(login_form_input)
+        .service(logout)
+        .service(google_sign_in)
+        .service(google_callback)
+        // registration and validation
+        .service(register_handler)
+        .service(register_form_input)
+        .service(registration_error)
+        .service(email_verification)
+        .service(resend_email_verification)
+        .service(verify_code)
+        // users
+        .service(user_page_handler)
+        .service(user_index)
+        .service(edit_user)
+        .service(edit_user_post)
+        .service(delete_user)
+        .service(delete_user_handler)
+        // characters
+        .service(benchmarks)
+        .service(characters_index)
+        .service(create_character)
+        .service(edit_character)
+        .service(view_character)
+        .service(clone_character)
+        .service(update_character)
+        .service(delete_character)
+        .service(add_trait)
+        .service(update_trait)
+        .service(delete_trait);
 }

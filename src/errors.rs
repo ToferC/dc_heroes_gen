@@ -26,6 +26,18 @@ impl fmt::Display for CustomError {
     }
 }
 
+impl From<tera::Error> for CustomError {
+    fn from(error: tera::Error) -> CustomError {
+        CustomError::new(500, format!("Template error: {:?}", error))
+    }
+}
+
+impl From<serde_html_form::de::Error> for CustomError {
+    fn from(error: serde_html_form::de::Error) -> CustomError {
+        CustomError::new(400, format!("Invalid form: {}", error))
+    }
+}
+
 impl From<DieselError> for CustomError {
     fn from(error: DieselError) -> CustomError {
         match error {
@@ -33,7 +45,7 @@ impl From<DieselError> for CustomError {
                 CustomError::new(409, err.message().to_string())
             },
             DieselError::NotFound => {
-                CustomError::new(408, "Record not found".to_string())
+                CustomError::new(404, "Record not found".to_string())
             }
             err => CustomError::new(500, format!("Unknown Diesel Error: {}", err)),
         }
@@ -51,19 +63,22 @@ impl ResponseError for CustomError {
         };
 
         match status_code.as_u16() {
-            406 => {
-                return HttpResponse::Found().append_header(("Location","/not_authorized")).finish()
+            400 => {
+                return HttpResponse::BadRequest().body(self.error_message.clone())
             },
-            408 => {
-                return HttpResponse::Found().append_header(("Location","/not_found")).finish()
+            406 => {
+                return HttpResponse::Found().append_header(("Location","/en/not_authorized")).finish()
+            },
+            404 => {
+                return HttpResponse::Found().append_header(("Location","/en/not_found")).finish()
             },
             409 => {
-                return HttpResponse::Found().append_header(("Location","/database_error")).finish()
+                return HttpResponse::Found().append_header(("Location","/en/internal_server_error")).finish()
             },
             i if i > 500 => {
-                return HttpResponse::Found().append_header(("Location","/internal_server_error")).finish()
+                return HttpResponse::Found().append_header(("Location","/en/internal_server_error")).finish()
             },
-            _ => return HttpResponse::Found().append_header(("Location","/internal_server_error")).finish()
+            _ => return HttpResponse::Found().append_header(("Location","/en/internal_server_error")).finish()
         };
     }
 }

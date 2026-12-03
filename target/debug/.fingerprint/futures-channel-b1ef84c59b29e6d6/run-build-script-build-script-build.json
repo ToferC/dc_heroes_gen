@@ -1,1 +1,0 @@
-{"rustc":13976775244188850736,"features":"","declared_features":"","target":0,"profile":0,"path":0,"deps":[[1768984221433149204,"build_script_build",false,524841122308943276]],"local":[{"RerunIfChanged":{"output":"debug/build/futures-channel-b1ef84c59b29e6d6/output","paths":["no_atomic_cas.rs"]}}],"rustflags":[],"config":0,"compile_kind":0}

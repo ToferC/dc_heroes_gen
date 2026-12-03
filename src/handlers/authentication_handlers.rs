@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::{AppData, generate_basic_context, generate_email_context, extract_identity_data, APP_NAME};
 use crate::models::{User, verify, UserData, EmailVerification, 
     InsertableVerification, Email, PasswordResetToken, 
-    InsertablePasswordResetToken};
+    InsertablePasswordResetToken, UserRole};
 
 use super::EmailForm;
 
@@ -48,7 +48,8 @@ pub async fn login_handler(
 
     let lang = path.into_inner();
 
-    let (ctx, _session_user, _role, _lang) = generate_basic_context(id, &lang, req.uri().path());
+    let (mut ctx, _session_user, _role, _lang) = generate_basic_context(id, &lang, req.uri().path());
+    ctx.insert("google_sign_in", &data.google.is_some());
 
     let rendered = data.tmpl.render("authentication/log_in.html", &ctx).unwrap();
     HttpResponse::Ok().body(rendered)
@@ -77,7 +78,6 @@ pub async fn login_form_input(
     match user {
         Ok(u) => {
             let user = u;
-            println!("{:?}", &form);
         
             if verify(&user, &form.password.trim().to_string()) {
                 println!("Verified");
@@ -110,7 +110,8 @@ pub async fn register_handler(
 
     let lang = path.into_inner();
     
-    let (ctx, _session_user, _role, _lang) = generate_basic_context(id, &lang, req.uri().path());
+    let (mut ctx, _session_user, _role, _lang) = generate_basic_context(id, &lang, req.uri().path());
+    ctx.insert("google_sign_in", &data.google.is_some());
 
     let rendered = data.tmpl.render("authentication/register.html", &ctx).unwrap();
     HttpResponse::Ok().body(rendered)
@@ -144,7 +145,6 @@ pub async fn register_form_input(
 
     let lang = path.into_inner();
 
-    println!("Handling Post Request: {:?}", req);
 
     // validate form has data or re-load form
     if form.email.is_empty() || form.password.is_empty() || form.user_name.is_empty() {
@@ -157,7 +157,7 @@ pub async fn register_form_input(
         email: form.email.to_lowercase().trim().to_owned(),
         user_name: form.user_name.trim().to_owned(),
         password: form.password.trim().to_owned(),
-        role: "user".to_owned(),
+        role: UserRole::User,
         validated: false,
     };
 
@@ -179,7 +179,7 @@ pub async fn register_form_input(
                 &InsertableVerification::new(&user.email)
             ).expect("Unable to create verification");
 
-            let (mut email_ctx, _, _, _) = generate_email_context(user.slug.to_owned(), user.role.to_owned(), &lang, req.uri().path());
+            let (mut email_ctx, _, _, _) = generate_email_context(user.slug.to_owned(), user.role, &lang, req.uri().path());
             email_ctx.insert("user", &user);
             email_ctx.insert("verification", &verification);
 
@@ -232,12 +232,12 @@ pub async fn email_verification(
     
     let (mut ctx, session_user, role, _lang) = generate_basic_context(id, &lang, req.uri().path());
 
-    if session_user == "".to_string() && role != "admin".to_string() {
+    if session_user == "".to_string() && role != UserRole::Admin {
         // person signed in shouldn't be here
         return HttpResponse::Found().append_header(("Location", format!("/{}", &lang))).finish()
     };
 
-    let user = User::find_from_slug(&session_user);
+    let user = User::get_from_slug(&session_user);
 
     match user {
         Ok(user) => {
@@ -265,12 +265,12 @@ pub async fn resend_email_verification(
     
     let (mut ctx, session_user, role, _lang) = generate_basic_context(id, &lang, req.uri().path());
 
-    if session_user == "".to_string() && role != "admin".to_string() {
+    if session_user == "".to_string() && role != UserRole::Admin {
         // person signed in shouldn't be here
         return HttpResponse::Found().append_header(("Location", format!("/{}", &lang))).finish()
     };
 
-    let user = User::find_from_slug(&session_user);
+    let user = User::get_from_slug(&session_user);
 
     match user {
         Ok(user) => {
@@ -326,13 +326,12 @@ pub async fn resend_email_verification(
 pub async fn verify_code(
     path: web::Path<String>,
     _data: web::Data<AppData>,
-    req: HttpRequest, 
+    _req: HttpRequest,
     form: web::Form<VerifyForm>,
     id: Option<Identity>,
 ) -> impl Responder {
 
     let lang = path.into_inner();
-    println!("Handling Post Request: {:?}", req);
 
     // Get session data and add to context
     let (session_user, _role, _id) = extract_identity_data(id);
@@ -343,7 +342,7 @@ pub async fn verify_code(
     };
 
     // load user
-    let mut user = User::find_from_slug(&session_user).expect("Unable to load user");
+    let mut user = User::get_from_slug(&session_user).expect("Unable to load user");
 
     let verification_code = EmailVerification::find_by_email(&user.email).expect("Unable to load email verification");
 
@@ -373,7 +372,6 @@ pub async fn logout(
 
     let lang = path.into_inner();
 
-    println!("Handling Post Request: {:?}", req);
 
     let session = req.get_session();
 
@@ -412,7 +410,6 @@ pub async fn request_password_reset_post(
 
     let lang = path.into_inner();
 
-    println!("Handling Post Request: {:?}", req);
 
     // Get session data and add to context
     let (_session_user, _role, id) = extract_identity_data(id);

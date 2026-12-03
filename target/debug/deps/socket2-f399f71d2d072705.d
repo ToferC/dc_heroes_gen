@@ -1,9 +1,0 @@
-/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/socket2-f399f71d2d072705.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sockaddr.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/socket.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sockref.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sys/unix.rs
-
-/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libsocket2-f399f71d2d072705.rmeta: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sockaddr.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/socket.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sockref.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sys/unix.rs
-
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/lib.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sockaddr.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/socket.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sockref.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/socket2-0.5.5/src/sys/unix.rs:

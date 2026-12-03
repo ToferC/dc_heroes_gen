@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% macro table(rows, lang, signed_in) %}
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead><tr>
+        <th scope="col">{{ fluent(key="character-name", lang=lang) }}</th>
+        <th scope="col">{{ fluent(key="alter-ego", lang=lang) }}</th>
+        <th scope="col" class="text-end">{{ fluent(key="hero-points", lang=lang) }}</th>
+        <th scope="col"><span class="visually-hidden">{{ fluent(key="actions", lang=lang) }}</span></th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+        <td><a href="/{{ lang }}/character/{{ row.character.slug }}">{{ row.character.name }}</a>
+            {% if not row.character.public %}<span class="badge text-bg-secondary ms-1">{{ fluent(key="private", lang=lang) }}</span>{% endif %}</td>
+        <td>{{ row.character.alter_ego }}</td>
+        <td class="text-end{% if row.cost.remaining < 0 %} text-danger{% endif %}">{{ row.cost.spent }} / {{ row.cost.budget }}</td>
+        <td class="text-end text-nowrap">
+            {% if row.can_edit %}
+            <a class="btn btn-sm btn-outline-primary" href="/{{ lang }}/character/{{ row.character.slug }}/edit">{{ fluent(key="edit", lang=lang) }}</a>
+            {% elif signed_in %}
+            <form class="d-inline" method="post" action="/{{ lang }}/character/{{ row.character.slug }}/clone">
+                <button class="btn btn-sm btn-outline-secondary">{{ fluent(key="clone", lang=lang) }}</button>
+            </form>
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endmacro table %}
+
+{% block content %}
+<div class="py-3">
+    <h1 class="h3">{{ fluent(key="characters", lang=lang) }}</h1>
+
+    <form class="my-3" method="get" action="/{{ lang }}/characters" role="search" style="max-width: 32rem">
+        <label class="form-label" for="q">{{ fluent(key="search-characters", lang=lang) }}</label>
+        <input class="form-control" type="search" id="q" name="q" value="{{ search_text }}" maxlength="100"
+               placeholder="{{ fluent(key="search-characters-help", lang=lang) }}"
+               hx-get="/{{ lang }}/characters" hx-trigger="input changed delay:300ms, search"
+               hx-target="#character-lists" hx-select="#character-lists" hx-swap="outerHTML" hx-push-url="true">
+    </form>
+
+    <div id="character-lists">
+    {% if search_text %}
+        <h2 class="h5 mt-4">{{ fluent(key="search-results-for", lang=lang) }} “{{ search_text }}”</h2>
+        {% if results %}{{ self::table(rows=results, lang=lang, signed_in=session_user != "") }}
+        {% else %}<p class="text-body-secondary">{{ fluent(key="no-results", lang=lang) }}</p>{% endif %}
+    {% else %}
+        {% if session_user %}
+        <form class="input-group my-3" method="post" action="/{{ lang }}/characters" style="max-width: 32rem">
+            <input class="form-control" name="name" required maxlength="128"
+                   placeholder="{{ fluent(key="character-name", lang=lang) }}" aria-label="{{ fluent(key="character-name", lang=lang) }}">
+            <button class="btn btn-primary">{{ fluent(key="create-character", lang=lang) }}</button>
+        </form>
+
+        <h2 class="h5 mt-4">{{ fluent(key="my-characters", lang=lang) }}</h2>
+        {% if mine %}{{ self::table(rows=mine, lang=lang, signed_in=true) }}
+        {% else %}<p class="text-body-secondary">{{ fluent(key="no-characters", lang=lang) }}</p>{% endif %}
+        {% endif %}
+
+        <h2 class="h5 mt-4">{{ fluent(key="public-characters", lang=lang) }}</h2>
+        {% if public %}{{ self::table(rows=public, lang=lang, signed_in=session_user != "") }}
+        {% else %}<p class="text-body-secondary">{{ fluent(key="no-characters", lang=lang) }}</p>{% endif %}
+    {% endif %}
+    </div>
+</div>
+{% endblock content %}

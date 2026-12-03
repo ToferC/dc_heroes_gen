@@ -2,8 +2,11 @@ pub mod models;
 pub mod handlers;
 pub mod database;
 pub mod errors;
+pub mod rules;
+pub mod auth;
 pub mod schema;
 
+use models::UserRole;
 use tera::{Tera, Context};
 use actix_identity::Identity;
 use actix_session::Session;
@@ -16,15 +19,46 @@ use sendgrid::SGClient;
 #[macro_use]
 extern crate diesel;
 
-#[macro_use]
+use fluent_templates::{static_loader, FluentLoader};
+
+static_loader! {
+    static LOCALES = {
+        locales: "./i18n/",
+        fallback_language: "en",
+        customise: |bundle| bundle.set_use_isolating(false),
+    };
+}
+
+/// Templates with the `snake_case` filter and `fluent` translation function.
+pub fn templates() -> Tera {
+    let mut tera = Tera::new("templates/**/*").expect("Unable to load templates");
+    tera.register_filter("snake_case", tera_text_filters::snake_case);
+    tera.register_function("fluent", FluentLoader::new(&*LOCALES));
+    tera
+}
+
+/// Signed session cookie; `secure` (HTTPS only) in production.
+pub fn session_middleware(
+    key: actix_web::cookie::Key,
+    secure: bool,
+) -> actix_session::SessionMiddleware<actix_session::storage::CookieSessionStore> {
+    actix_session::SessionMiddleware::builder(actix_session::storage::CookieSessionStore::default(), key)
+        .cookie_secure(secure)
+        .cookie_http_only(true)
+        .cookie_same_site(actix_web::cookie::SameSite::Lax)
+        .build()
+}
+
 extern crate diesel_migrations;
 
-pub const APP_NAME: &str = "YOUR APP NAME";
+pub const APP_NAME: &str = "DC Heroes Character Generator";
 
 #[derive(Clone, Debug)]
 pub struct AppData {
     pub tmpl: Tera,
     pub mail_client: SGClient,
+    /// Sign in with Google, when configured.
+    pub google: Option<handlers::GoogleConfig>,
 }
 
 /// Generate context, session_user, role and node_names from id and lang
@@ -32,7 +66,7 @@ pub fn generate_basic_context(
     id: Option<Identity>,
     lang: &str,
     path: &str,
-) -> (Context, String, String, String) 
+) -> (Context, String, UserRole, String) 
 {    
     let mut ctx = Context::new();
 
@@ -74,7 +108,7 @@ pub fn extract_session_data(session: &Session) -> (String, String) {
     (session_user, role)
 }
 
-pub fn extract_identity_data(id: Option<Identity>) -> (String, String, Option<Identity>) {
+pub fn extract_identity_data(id: Option<Identity>) -> (String, UserRole, Option<Identity>) {
 
     if let Some(id) = id {
         
@@ -82,21 +116,21 @@ pub fn extract_identity_data(id: Option<Identity>) -> (String, String, Option<Id
     
         let session_user = match id_data {
             Ok(u) => u,
-            Err(e) => "".to_string(),
+            Err(_e) => "".to_string(),
         };
     
         let user = models::User::find_slim_from_slug(&session_user);
     
         let role = match user {
             Ok(u) => u.role,
-            _ => "".to_string()
+            _ => models::UserRole::Visitor,
         };
     
-        println!("{}-{}", &session_user, &role);
+        println!("{}-{:?}", &session_user, &role);
     
         (session_user, role, Some(id))
     } else {
-        ("".to_string(), "".to_string(), None)
+        ("".to_string(), UserRole::Visitor, None)
     }
 
 }
@@ -104,9 +138,9 @@ pub fn extract_identity_data(id: Option<Identity>) -> (String, String, Option<Id
 /// Generate context, session_user and role from id and lang
 pub fn generate_email_context(
     session_user: String,
-    role: String,
+    role: UserRole,
     lang: &str,
-    path: &str,) -> (Context, String, String, String) 
+    path: &str,) -> (Context, String, UserRole, String) 
 {    
 let mut ctx = Context::new();
 

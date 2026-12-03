@@ -1,247 +1,73 @@
 <!DOCTYPE html>
 <html lang="{{ lang }}">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content={{ fluent(key="app-description", lang=lang )}}>
-    <meta name="author" content="ToferC">
-    <meta property="og:title" content={{ fluent(key="app-mvp", lang=lang )}}>
     
     {% block title %}
-        <title>{{ fluent(key="data-docs", lang=lang )}}</title>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+        <meta name="description" content={{ fluent(key="app-description", lang=lang )}}>
+        <meta name="author" content="ToferC">
+        <meta property="og:title" content={{ fluent(key="app-name", lang=lang )}}>
+        <title>{{ fluent(key="app-name", lang=lang )}}</title>
     {% endblock title %}
 
+    <script>
+        // Theme: saved choice, else the OS preference.
+        (() => {
+            let theme;
+            try { theme = localStorage.getItem("theme"); } catch (e) {}
+            theme = theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            document.documentElement.dataset.bsTheme = theme;
+            document.documentElement.dataset.mdbTheme = theme;
+        })();
+    </script>
+
     {% block preload %}
-        <!-- Bootstrap core CSS -->
-        <link href="/static/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-        <!-- JqueryUI -->
-        <link href="/static/jquery-ui/jquery-ui.min.css" rel="stylesheet">
-    
-        <!-- JQuery -->
-        <script type="text/javascript" src="/static/jquery/js/jquery.min.js"></script>
-    
-        <script type="text/javascript" src="/static/jquery-ui/jquery-ui.min.js"></script>
-        <!-- Bootstrap tooltips -->
-        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.4/umd/popper.min.js"></script>
-        <!-- Bootstrap core JavaScript -->
-        <script type="text/javascript" src="/static/bootstrap/js/bootstrap.min.js"></script>
+
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/htmx/1.9.10/htmx.min.js" integrity="sha512-9qpauSP4+dDIldsrdNEZ2Z7JoyLZGfJsAP2wfXnc3drOh+5NXOBxjlq3sGXKdulmN9W+iwLxRt42zKMa8AHEeg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+            <!-- Bootstrap core CSS 
+            -->
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" integrity="sha512-b2QcS5SsA8tZodcDtGRELiGv5SaKSk1vDHDaQRda0htPYWZ6046lr3kJ5bAAQdpV2mmA/4v0wQF9MyU6/pDIAg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+        
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js" integrity="sha512-X/YkDZyjTf4wyc2Vy16YGCPHwAY8rZJY+POgokZjQB2mhIRFJCckEGc6YyX9eNsPfn0PzThEuNs+uaomE5CO6A==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+        
+        <!-- Font Awesome -->
+        <link
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+        rel="stylesheet"
+        />
+        <!-- Google Fonts -->
+        <link
+        href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap"
+        rel="stylesheet"
+        />
+        <!-- MDB -->
+        <link
+        href="https://cdnjs.cloudflare.com/ajax/libs/mdb-ui-kit/7.1.0/mdb.min.css"
+        rel="stylesheet"
+    />
     {% endblock preload %}
         
     {% block style %}
     <style>
-            a {
-                color: blue;
-                text-decoration: underline;
-            }
+        :root[data-bs-theme="light"] { color-scheme: light; }
+        :root[data-bs-theme="dark"] { color-scheme: dark; }
 
-            .slider {
-            -webkit-appearance: none;
-            width: 100%;
-            height: 25px;
-            background: #d3d3d3;
-            outline: none;
-            opacity: 0.7;
-            -webkit-transition: .2s;
-            transition: opacity .2s;
-            }
+        .btn + .btn { margin-left: .5rem; }
 
-            .slider:hover {
-            opacity: 1;
-            }
+        .navbar-toggler { border-color: rgba(255, 255, 255, .5); color: #fff; }
 
-            .slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 25px;
-            height: 25px;
-            background: #4CAF50;
-            cursor: pointer;
-            }
+        .trait-row { border-radius: .75rem; }
 
-            .slider::-moz-range-thumb {
-            width: 25px;
-            height: 25px;
-            background: #4CAF50;
-            cursor: pointer;
-            }
+        /* Out-of-range input is marked (htmx does not send invalid forms) */
+        .form-control:invalid { border-color: var(--bs-form-invalid-border-color); }
 
-            table {
-            font-family: arial, sans-serif;
-            border-collapse: collapse;
-            width: 100%;
-            }
+        /* Theme toggle shows the theme you can switch to */
+        :root[data-bs-theme="dark"] .theme-icon-moon,
+        :root[data-bs-theme="light"] .theme-icon-sun { display: none; }
 
-            td, th {
-            border: 1px solid #dddddd;
-            text-align: left;
-            padding: 8px;
-            }
-
-            tr:nth-child(even) {
-            background-color: #dddddd;
-            }
-
-            pre code {
-            background-color: rgb(5, 0, 0);
-            border: 1px solid rgb(0, 0, 0);
-            color: rgb(30, 255, 0);
-            display: block;
-            padding: 20px;
-            }
-
-            #cy {
-            width: 100%;
-            height: 60vh;
-            display: block;
-            }
-
-            .btn-a11y .btn-primary {
-            background: #1b6ec2;
-            }
-
-            .btn-a11y .btn-primary:hover, .btn-a11y .btn-primary:focus, .btn-a11y .btn-primary:active, .btn-a11y .btn-primary.active {
-            background: #FFF;
-            color: #1b6ec2;
-            border-color: #1b6ec2;
-            }
-
-            .btn-a11y .btn-primary.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-default {
-            background: #FFF;
-            border: 1px solid #999;
-            }
-
-            .btn-a11y .btn-default:hover, .btn-a11y .btn-default:focus, .btn-a11y .btn-default:active, .btn-a11y .btn-default.active {
-            background: #EEE;
-            border-color: #CCC;
-            }
-
-            .btn-a11y .btn-default.disabled {
-            color: #606060;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-success {
-            background: #008000;
-            }
-
-            .btn-a11y .btn-success:hover, .btn-a11y .btn-success:focus, .btn-a11y .btn-success:active, .btn-a11y .btn-success.active {
-            background: #FFF;
-            border-color: #008000;
-            color: #008000;
-            }
-
-            .btn-a11y .btn-success.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-danger {
-            background: #D50000;
-            }
-
-            .btn-a11y .btn-danger:hover, .btn-a11y .btn-danger:focus, .btn-a11y .btn-danger:active, .btn-a11y .btn-danger.active {
-            background: #FFF;
-            border-color: #D50000;
-            color: #D50000;
-            }
-
-            .btn-a11y .btn-danger.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-warning {
-            background-color: #f4d03f;
-            color: #000;
-            border: 1px solid #999;
-            }
-
-            .btn-a11y .btn-warning:visited {
-            color: #000;
-            }
-
-            .btn-a11y .btn-warning:hover, .btn-a11y .btn-warning:focus, .btn-a11y .btn-warning:active, .btn-a11y .btn-warning.active {
-            background: #FFF;
-            color: #8d6708;
-            border-color: #8d6708;
-            }
-
-            .btn-a11y .btn-warning.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-info {
-            background-color: #8cd2e7;
-            color: #000;
-            border: 1px solid #999;
-            }
-
-            .btn-a11y .btn-info:visited {
-            color: #000;
-            }
-
-            .btn-a11y .btn-info:hover, .btn-a11y .btn-info:focus, .btn-a11y .btn-info:active, .btn-a11y .btn-info.active {
-            background: #FFF;
-            color: #217e9b;
-            border-color: #217e9b;
-            }
-
-            .btn-a11y .btn-info.disabled {
-            color: #606060;
-            border: 1px solid #999;
-            background: #EEE;
-            }
-
-            .btn-a11y .btn-link {
-            color: #337ab7;
-            background-color: transparent;
-            -webkit-box-shadow: none;
-            box-shadow: none;
-            }
-
-            .btn-a11y .btn-link:hover, .btn-a11y .btn-link:focus, .btn-a11y .btn-link:active, .btn-a11y .btn-link.active {
-            color: #2a6496;
-            text-decoration: underline;
-            }
-
-            .btn-a11y .btn-link.disabled {
-            color: #606060;
-            text-decoration: none;
-            }
-
-            .iframe-container {
-            overflow: hidden;
-            padding-top: 56.25%;
-            position: relative;
-            }
-
-            .iframe-container iframe {
-            border: 0;
-            height: 100%;
-            left: 0;
-            position: absolute;
-            top: 0;
-            width: 100%;
-            }
-
-            .callout {
-                padding: 20px;
-                margin: 20px 0;
-                border: 1px solid black;
-                border-left-width: 5px;
-                border-radius: 3px;
-            }
-
+        /* Readable links in both themes (overrides MDB's fixed blue) */
+        a:not(.btn):not(.nav-link):not(.navbar-brand):not(.dropdown-item) { color: var(--bs-link-color); }
     </style>
     {% endblock style %}
 
@@ -253,52 +79,67 @@
 
 <body>
     <br>
-    <div class="container-fluid">
-        <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-            <a class="navbar-brand" href="/{{ lang }}">{{ fluent(key="data-docs", lang=lang )}}</a>
-            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-              <span class="navbar-toggler-icon"></span>
+    <nav class="navbar navbar-inverse navbar-expand-lg navbar-dark bg-dark">
+            <div class="container-fluid">
+            <a class="navbar-brand" href="/{{ lang }}">{{ fluent(key="app-name", lang=lang )}}</a>
+            <button class="navbar-toggler ml-auto" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+              <i class="fas fa-bars"></i>
             </button>
           
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
               <ul class="navbar-nav mr-auto">
 
-                <li class="nav-item active">
-                    <a class="nav-link" href="/{{ lang }}/about">{{ fluent(key="about", lang=lang )}}<span class="sr-only">(current)</span></a>
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/characters">{{ fluent(key="characters", lang=lang )}}</a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/benchmarks">{{ fluent(key="benchmarks", lang=lang )}}</a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/about">{{ fluent(key="about", lang=lang )}}<span class="sr-only"></span></a>
                 </li>
 
                 {% if session_user != "" %}
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle active" href="#" id="userNavbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <a class="nav-link dropdown-toggle" href="#" id="userNavbarDropdown" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                       {{ session_user }}
                     </a>
                     <div class="dropdown-menu" aria-labelledby="userNavbarDropdown">
                       <a class="dropdown-item" href="/{{ lang }}/user/{{ session_user }}">{{ fluent(key="profile", lang=lang )}}</a>
                       <a class="dropdown-item" href="/{{ lang }}/log_out">{{ fluent(key="logout", lang=lang )}}</a>
                       <div class="dropdown-divider"></div>
-                      {% if role == "admin" %}
+                      {% if role == "Admin" %}
                       <a class="dropdown-item" href="/{{ lang }}/user_index">{{ fluent(key="user-index", lang=lang )}}</a>
                       {% endif %}
                     </div>
                 </li>
                 {% else %}
-                <li class="nav-item active">
-                    <a class="nav-link" href="/{{ lang }}/log_in">{{ fluent(key="login", lang=lang )}}<span class="sr-only">(current)</span></a>
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/log_in">{{ fluent(key="login", lang=lang )}}<span class="sr-only"></span></a>
                 </li>
                 
-                <li class="nav-item active">
-                    <a class="nav-link" href="/{{ lang }}/register">{{ fluent(key="register", lang=lang )}}<span class="sr-only">(current)</span></a>
+                <li class="nav-item">
+                    <a class="nav-link" href="/{{ lang }}/register">{{ fluent(key="register", lang=lang )}}<span class="sr-only"></span></a>
                 </li>
                 
                 {% endif %}
             </ul>
+
             <a class="btn btn-dark" href="/toggle_language{{ path }}">{{ fluent(key="language-toggle", lang=lang ) }}</a>
-            <!--
-                <form class="form-inline my-2 my-lg-0">
-                    <input class="form-control mr-sm-2" type="search" placeholder="Under Construction" aria-label="Search">
-                    <button class="btn btn-outline-success my-2 my-sm-0" type="submit">Search</button>
-                </form>
-            -->
+            <button id="units-toggle" type="button" class="btn btn-dark"
+                    data-metric="{{ fluent(key="metric", lang=lang ) }}" data-imperial="{{ fluent(key="imperial", lang=lang ) }}"
+                    title="{{ fluent(key="units-toggle", lang=lang ) }}" aria-label="{{ fluent(key="units-toggle", lang=lang ) }}">
+                {{ fluent(key="metric", lang=lang ) }}
+            </button>
+            <button id="theme-toggle" type="button" class="btn btn-dark" aria-pressed="false"
+                    aria-label="{{ fluent(key="dark-mode", lang=lang ) }}" title="{{ fluent(key="dark-mode", lang=lang ) }}">
+                <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6 .278a.77.77 0 0 1 .08.858 7.2 7.2 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277q.792-.001 1.533-.16a.79.79 0 0 1 .81.316.73.73 0 0 1-.031.893A8.35 8.35 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.75.75 0 0 1 6 .278"/></svg>
+                <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M8 0a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 0m0 13a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 13m8-5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 .5.5M3 8a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2A.5.5 0 0 1 3 8m10.657-5.657a.5.5 0 0 1 0 .707l-1.414 1.415a.5.5 0 1 1-.707-.708l1.414-1.414a.5.5 0 0 1 .707 0m-9.193 9.193a.5.5 0 0 1 0 .707L3.05 13.657a.5.5 0 0 1-.707-.707l1.414-1.414a.5.5 0 0 1 .707 0m9.193 2.121a.5.5 0 0 1-.707 0l-1.414-1.414a.5.5 0 0 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .707M4.464 4.465a.5.5 0 0 1-.707 0L2.343 3.05a.5.5 0 1 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .708"/></svg>
+            </button>
+            
+            
             </div>
           </nav>
     </div>
@@ -306,9 +147,13 @@
     <div class="container">
 
     <div class="row">
+
+        <div id="request-errors" class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080" aria-live="assertive"></div>
+
+        <div id="main-body">
             {% block content %}
             {% endblock content %}
-    </div>
+        </div>
         
         {% block footer %}
             <div class="row">
@@ -318,13 +163,62 @@
                     <hr>
                     
                     <p>{{ fluent(key="footer-1", lang=lang )}}</p>
-                    <p>{{ fluent(key="available-licence", lang=lang )}} <a href="https://github.com/ToferC/intersections">{{ fluent(key="intersections", lang=lang )}}</a></p>
+                    <p>{{ fluent(key="available-licence", lang=lang )}} <a href="https://github.com/ToferC/dc_heroes_gen">{{ fluent(key="app-name", lang=lang )}}</a></p>
                         <p>{{ fluent(key="developed-by", lang=lang )}}</p>
                 </div>
 
             </div>
         {% endblock footer %}
     </div>
+</div>
+
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const button = document.getElementById("theme-toggle");
+            const show = () => {
+                const dark = root.dataset.bsTheme === "dark";
+                button.setAttribute("aria-pressed", dark);
+            };
+            button.addEventListener("click", () => {
+                const theme = root.dataset.bsTheme === "dark" ? "light" : "dark";
+                root.dataset.bsTheme = theme;
+                root.dataset.mdbTheme = theme;
+                try { localStorage.setItem("theme", theme); } catch (e) {}
+                show();
+            });
+            show();
+
+            // Show failed htmx requests (e.g. validation errors) instead of failing silently.
+            document.body.addEventListener("htmx:responseError", (event) => {
+                const alert = document.createElement("div");
+                alert.className = "alert alert-danger alert-dismissible shadow";
+                alert.setAttribute("role", "alert");
+                alert.textContent = event.detail.xhr.responseText || event.detail.xhr.statusText;
+                const close = document.createElement("button");
+                close.type = "button";
+                close.className = "btn-close";
+                close.setAttribute("data-bs-dismiss", "alert");
+                close.setAttribute("aria-label", "Close");
+                alert.append(close);
+                document.getElementById("request-errors").append(alert);
+                setTimeout(() => alert.remove(), 8000);
+            });
+
+            // Explain inputs htmx refused to send.
+            document.body.addEventListener("htmx:validation:failed", (event) => event.target.reportValidity());
+
+            // Units: cookie read by the server when describing APs; metric by default.
+            const units = document.getElementById("units-toggle");
+            const current = (document.cookie.match(/(?:^|; )units=(\w+)/) || [])[1] === "imperial" ? "imperial" : "metric";
+            units.textContent = units.dataset[current];
+            units.addEventListener("click", () => {
+                const next = current === "metric" ? "imperial" : "metric";
+                document.cookie = `units=${next}; path=/; max-age=31536000; samesite=lax`;
+                location.reload();
+            });
+        })();
+    </script>
 
     {% block scripts %}
     {% endblock scripts %}

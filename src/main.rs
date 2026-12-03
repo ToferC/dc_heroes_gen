@@ -1,32 +1,19 @@
 use actix_web::{HttpServer, App, middleware, web};
 use dotenv::dotenv;
 use std::env;
-use tera::Tera;
-use tera_text_filters::snake_case;
 use actix_identity::IdentityMiddleware;
-use actix_session::{SessionMiddleware, storage::CookieSessionStore};
 use actix_web::cookie::Key;
 use actix_web_static_files;
 use sendgrid::SGClient;
 
-use web_starter::APP_NAME;
-use web_starter::handlers;
-use web_starter::AppData;
-use web_starter::database;
-
-use fluent_templates::{FluentLoader, static_loader};
-// https://lib.rs/crates/fluent-templates
+use dc_heroes_gen::APP_NAME;
+use dc_heroes_gen::handlers;
+use dc_heroes_gen::AppData;
+use dc_heroes_gen::database;
+use dc_heroes_gen::{session_middleware, templates};
 
 // Setup for serving static files
 include!(concat!(env!("OUT_DIR"), "/generated.rs"));
-
-static_loader! {
-    static LOCALES = {
-        locales: "./i18n/",
-        fallback_language: "en",
-        customise: |bundle| bundle.set_use_isolating(false),
-    };
-}
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
@@ -42,11 +29,9 @@ async fn main() -> std::io::Result<()> {
         Err(_) => String::from("test"),
     };
 
-    let (host, port) = if environment == "production" {
-        (env::var("HOST").unwrap(), env::var("PORT").unwrap())
-    } else {
-        (String::from("127.0.0.1"), String::from("8080"))
-    };
+    // Containers set HOST=0.0.0.0; local runs stay on loopback.
+    let host = env::var("HOST").unwrap_or_else(|_| String::from("127.0.0.1"));
+    let port = env::var("PORT").unwrap_or_else(|_| String::from("8080"));
 
     let cookie_secret = env::var("COOKIE_SECRET_KEY").expect("Unable to find secret key");
 
@@ -66,19 +51,13 @@ async fn main() -> std::io::Result<()> {
     println!("Serving {} on {}:{}", APP_NAME, &host, &port);
 
     HttpServer::new(move || {
-        let mut tera = Tera::new(
-            "templates/**/*").unwrap();
-
-        tera.register_filter("snake_case", snake_case);
-        tera.full_reload().expect("Error running auto-reload with Tera");
-        tera.register_function("fluent", FluentLoader::new(&*LOCALES));
-
         // mail client
         let sg = SGClient::new(sendgrid_key.clone());
 
         let data = web::Data::new(AppData {
-            tmpl: tera,
+            tmpl: templates(),
             mail_client: sg,
+            google: handlers::GoogleConfig::from_env(),
         });
 
         let generated = generate();
@@ -91,12 +70,7 @@ async fn main() -> std::io::Result<()> {
                 "/static", generated,
             ))
             .wrap(IdentityMiddleware::default())
-            .wrap(
-                SessionMiddleware::builder(
-                    CookieSessionStore::default(), cookie_secret_key.clone())
-                    .cookie_secure(false)
-                    .build()
-                )
+            .wrap(session_middleware(cookie_secret_key.clone(), environment == "production"))
     })
     .bind(format!("{}:{}", host, port))?
     .run()

@@ -1,0 +1,8 @@
+target/
+.git/
+.github/
+.vscode/
+.devcontainer/
+.env
+docs/
+*.md

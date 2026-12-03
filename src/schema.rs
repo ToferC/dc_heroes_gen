@@ -1,51 +1,41 @@
 // @generated automatically by Diesel CLI.
 
 pub mod sql_types {
-    #[derive(diesel::sql_types::SqlType)]
-    #[diesel(postgres_type(name = "locales"))]
-    pub struct Locales;
+    #[derive(diesel::query_builder::QueryId, diesel::sql_types::SqlType)]
+    #[diesel(postgres_type(name = "user_roles"))]
+    pub struct UserRoles;
 
-    #[derive(diesel::sql_types::SqlType)]
-    #[diesel(postgres_type(name = "priority_type"))]
-    pub struct PriorityType;
-
-    #[derive(diesel::sql_types::SqlType)]
-    #[diesel(postgres_type(name = "rarities"))]
-    pub struct Rarities;
+    #[derive(diesel::query_builder::QueryId, diesel::sql_types::SqlType)]
+    #[diesel(postgres_type(name = "trait_kinds"))]
+    pub struct TraitKinds;
 }
 
 diesel::table! {
-    use diesel::sql_types::*;
-    use super::sql_types::Locales;
-    use super::sql_types::Rarities;
-
-    creatures (id) {
+    characters (id) {
         id -> Uuid,
-        creator_id -> Uuid,
-        creature_name -> Varchar,
-        found_in -> Array<Nullable<Locales>>,
-        rarity -> Rarities,
-        circle_rank -> Int4,
+        owner_id -> Uuid,
+        slug -> Varchar,
+        name -> Varchar,
+        alter_ego -> Varchar,
+        motivation -> Varchar,
+        occupation -> Varchar,
+        background -> Text,
+        description -> Text,
+        personality -> Text,
+        budget -> Int4,
+        hero_points -> Nullable<Int4>,
+        image_url -> Nullable<Varchar>,
+        wealth -> Int4,
         dexterity -> Int4,
         strength -> Int4,
-        constitution -> Int4,
-        perception -> Int4,
-        willpower -> Int4,
-        charisma -> Int4,
-        initiative -> Int4,
-        pd -> Int4,
-        md -> Int4,
-        sd -> Int4,
-        pa -> Int4,
-        ma -> Int4,
-        unconsciousness_rating -> Int4,
-        death_rating -> Int4,
-        wound -> Int4,
-        knockdown -> Int4,
-        actions -> Int4,
-        recovery_rolls -> Int4,
-        slug -> Varchar,
-        image_url -> Nullable<Varchar>,
+        body -> Int4,
+        intelligence -> Int4,
+        will -> Int4,
+        mind -> Int4,
+        influence -> Int4,
+        aura -> Int4,
+        spirit -> Int4,
+        public -> Bool,
         created_at -> Timestamp,
         updated_at -> Timestamp,
     }
@@ -71,51 +61,62 @@ diesel::table! {
 
 diesel::table! {
     use diesel::sql_types::*;
-    use super::sql_types::PriorityType;
+    use super::sql_types::UserRoles;
 
-    todos (id) {
-        id -> Uuid,
-        list_id -> Uuid,
-        title -> Varchar,
-        description -> Nullable<Text>,
-        priority -> PriorityType,
-        active -> Bool,
-        created_at -> Timestamp,
-        updated_at -> Timestamp,
-    }
-}
-
-diesel::table! {
-    todos_list (id) {
-        id -> Uuid,
-        user_id -> Uuid,
-        created_at -> Timestamp,
-        updated_at -> Timestamp,
-    }
-}
-
-diesel::table! {
     users (id) {
         id -> Uuid,
-        hash -> Bytea,
-        salt -> Varchar,
+        hash -> Nullable<Bytea>,
+        salt -> Nullable<Varchar>,
         email -> Varchar,
         user_name -> Varchar,
         slug -> Varchar,
         created_at -> Timestamp,
-        role -> Varchar,
+        role -> UserRoles,
         validated -> Bool,
+        google_sub -> Nullable<Varchar>,
     }
 }
 
-diesel::joinable!(todos -> todos_list (list_id));
-diesel::joinable!(todos_list -> users (user_id));
+diesel::table! {
+    use diesel::sql_types::*;
+    use super::sql_types::TraitKinds;
+
+    traits (id) {
+        id -> Uuid,
+        character_id -> Uuid,
+        kind -> TraitKinds,
+        name -> Varchar,
+        aps -> Int4,
+        linked -> Bool,
+        level -> Nullable<Varchar>,
+        value -> Nullable<Int4>,
+        modifiers -> Jsonb,
+        subskills -> Array<Text>,
+        notes -> Text,
+        created_at -> Timestamp,
+        updated_at -> Timestamp,
+    }
+}
+
+diesel::table! {
+    gadgets (id) {
+        id -> Uuid,
+        character_id -> Uuid,
+        design -> Jsonb,
+        created_at -> Timestamp,
+        updated_at -> Timestamp,
+    }
+}
+
+diesel::joinable!(characters -> users (owner_id));
+diesel::joinable!(gadgets -> characters (character_id));
+diesel::joinable!(traits -> characters (character_id));
 
 diesel::allow_tables_to_appear_in_same_query!(
-    creatures,
+    characters,
+    gadgets,
+    traits,
     email_verification_code,
     password_reset_token,
-    todos,
-    todos_list,
     users,
 );

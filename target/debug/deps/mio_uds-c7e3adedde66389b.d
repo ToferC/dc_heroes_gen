@@ -1,9 +1,0 @@
-/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/mio_uds-c7e3adedde66389b.d: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/datagram.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/listener.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/socket.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/stream.rs
-
-/Users/christopherallison/projects/web/dc_heroes_gen/target/debug/deps/libmio_uds-c7e3adedde66389b.rmeta: /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/lib.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/datagram.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/listener.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/socket.rs /Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/stream.rs
-
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/lib.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/datagram.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/listener.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/socket.rs:
-/Users/christopherallison/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-uds-0.6.8/src/stream.rs:

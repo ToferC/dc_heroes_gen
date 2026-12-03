@@ -1,0 +1,29 @@
+<div id="budget" class="budget-bar sticky-top bg-body py-2 mb-3 border-bottom"{% if budget_oob %} hx-swap-oob="true"{% endif %}>
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+        <strong>{{ fluent(key="hero-points", lang=lang) }}</strong>
+        <span>
+            {{ fluent(key="spent", lang=lang) }} <strong>{{ cost.spent }}</strong>
+            / {{ fluent(key="budget", lang=lang) }} <strong>{{ cost.budget }}</strong>
+            · <strong class="{% if cost.remaining < 0 %}text-danger{% else %}text-success{% endif %}">{{ cost.remaining }}</strong>
+            {{ fluent(key="remaining", lang=lang) }}
+        </span>
+    </div>
+    <div class="progress mt-1" role="progressbar" aria-label="{{ fluent(key="hero-points", lang=lang) }}"
+         aria-valuenow="{{ spent_pct }}" aria-valuemin="0" aria-valuemax="100" style="height: .5rem">
+        <div class="progress-bar {% if cost.remaining < 0 %}bg-danger{% else %}bg-success{% endif %}" style="width: {{ spent_pct }}%"></div>
+    </div>
+    {% if cost.warnings %}
+    <ul class="small text-warning-emphasis mb-0 mt-1 ps-3">
+        {% for w in cost.warnings %}<li>{{ w }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <details class="small mt-1">
+        <summary>{{ fluent(key="breakdown", lang=lang) }}</summary>
+        <table class="table table-sm mb-0">
+            {% for item in cost.items %}
+            <tr><td>{{ item.label }}</td><td class="text-end">{{ item.hero_points }}</td></tr>
+            {% endfor %}
+            <tr class="fw-bold"><td>{{ fluent(key="total", lang=lang) }}</td><td class="text-end">{{ cost.spent }}</td></tr>
+        </table>
+    </details>
+</div>

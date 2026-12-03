@@ -1,0 +1,89 @@
+{% set t = tv.t %}
+<form id="trait-{{ t.id }}" class="trait-row card card-body mb-2 py-2"
+      hx-post="/{{ lang }}/trait/{{ t.id }}" hx-trigger="change" hx-target="this" hx-swap="outerHTML">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <strong class="me-auto">{{ t.name }}</strong>
+        {% if tv.info %}
+        <span class="small text-body-secondary">
+            {% if tv.info.link %}{{ tv.info.link }} · {% endif %}
+            {% if tv.info.base_cost is number %}{{ fluent(key="bc", lang=lang) }} {{ tv.info.base_cost }} · {% endif %}
+            {% if tv.info.factor_cost is number %}{{ fluent(key="fc", lang=lang) }} {{ tv.info.factor_cost }} · {% endif %}
+            {% if tv.info.range %}{{ tv.info.range }} · {% endif %}
+            p. {{ tv.info.page }}
+        </span>
+        {% endif %}
+        <span class="badge {% if tv.hero_points is number and tv.hero_points < 0 %}text-bg-info{% else %}text-bg-secondary{% endif %}">
+            {% if tv.hero_points is number %}{{ tv.hero_points }} {{ fluent(key="hp", lang=lang) }}{% else %}—{% endif %}
+        </span>
+        <button type="button" class="btn btn-sm btn-outline-danger"
+                hx-delete="/{{ lang }}/trait/{{ t.id }}" hx-target="closest form" hx-swap="outerHTML"
+                hx-confirm="{{ fluent(key="remove-confirm", lang=lang) }} {{ t.name }}?"
+                aria-label="{{ fluent(key="remove", lang=lang) }} {{ t.name }}">&times;</button>
+    </div>
+
+    {% if tv.description %}
+    <p class="small text-body-secondary mb-0">{{ tv.description | join(sep=" · ") }}</p>
+    {% endif %}
+
+    <div class="row g-2 mt-1 align-items-end">
+        {% if t.kind == "Power" or t.kind == "Skill" %}
+        <div class="col-auto">
+            <label class="form-label small mb-0" for="aps-{{ t.id }}">{{ fluent(key="aps", lang=lang) }}</label>
+            <input id="aps-{{ t.id }}" type="number" min="0" max="100" name="aps" value="{{ tv.aps }}"
+                   class="form-control form-control-sm" style="width: 6rem"{% if t.linked %} readonly{% endif %}>
+        </div>
+        {% if tv.info and tv.info.link %}
+        <div class="col-auto form-check mb-1">
+            <input class="form-check-input" type="checkbox" name="linked" value="true" id="linked-{{ t.id }}"{% if t.linked %} checked{% endif %}>
+            <label class="form-check-label small" for="linked-{{ t.id }}">{{ fluent(key="linked-to", lang=lang) }} {{ tv.info.link }}</label>
+        </div>
+        {% endif %}
+        {% else %}
+        <input type="hidden" name="aps" value="0">
+        {% if tv.info and tv.info.levels %}
+        <div class="col-auto">
+            <label class="form-label small mb-0" for="level-{{ t.id }}">{{ fluent(key="level", lang=lang) }}</label>
+            <select id="level-{{ t.id }}" name="level" class="form-select form-select-sm">
+                <option value="">—</option>
+                {% for level in tv.info.levels %}
+                <option{% if t.level == level %} selected{% endif %}>{{ level }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        {% if tv.info and tv.info.variable %}
+        <div class="col-auto">
+            <label class="form-label small mb-0" for="value-{{ t.id }}">{{ fluent(key="hero-points", lang=lang) }}</label>
+            <input id="value-{{ t.id }}" type="number" min="0" max="100000" name="value" value="{{ t.value | default(value="") }}"
+                   class="form-control form-control-sm" style="width: 6rem">
+        </div>
+        {% endif %}
+        {% endif %}
+        <div class="col">
+            <label class="form-label small mb-0" for="notes-{{ t.id }}">{{ fluent(key="notes", lang=lang) }}</label>
+            <input id="notes-{{ t.id }}" name="notes" value="{{ t.notes }}" maxlength="10000" class="form-control form-control-sm">
+        </div>
+    </div>
+
+    {% if tv.info and tv.info.subskills %}
+    <fieldset class="mt-2">
+        <legend class="small mb-0">{{ fluent(key="subskills", lang=lang) }}
+            <span class="text-body-secondary">— {{ fluent(key="subskills-help", lang=lang) }}</span></legend>
+        {% for s in tv.info.subskills %}
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" name="subskills" value="{{ s.name }}" id="sub-{{ t.id }}-{{ loop.index }}"{% if s.name in t.subskills %} checked{% endif %}>
+            <label class="form-check-label small" for="sub-{{ t.id }}-{{ loop.index }}">{{ s.name }}{% if not s.unskilled %}*{% endif %}</label>
+        </div>
+        {% endfor %}
+    </fieldset>
+    {% endif %}
+
+    {% if t.modifiers %}
+    <p class="small mb-0 mt-1">{{ fluent(key="bonuses-limitations", lang=lang) }}:
+        {% for m in t.modifiers %}{{ m.name }}{% if m.level %} ({{ m.level }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+
+    {% if tv.warnings %}
+    <ul class="small text-warning-emphasis mb-0 mt-1 ps-3">{% for w in tv.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    {% endif %}
+</form>
