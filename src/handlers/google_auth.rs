@@ -43,11 +43,27 @@ impl GoogleConfig {
         const VARS: [&str; 3] = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URL"];
         let values = VARS.map(|name| env::var(name).ok().filter(|v| !v.trim().is_empty()));
         if let [Some(client_id), Some(client_secret), Some(redirect_url)] = values {
-            return Some(GoogleConfig { client_id, client_secret, redirect_url, issuer_url: GOOGLE_ISSUER.to_owned() });
+            let redirect_url = redirect_url.trim().to_owned();
+            return match check_redirect_url(&redirect_url) {
+                Ok(()) => Some(GoogleConfig { client_id, client_secret, redirect_url, issuer_url: GOOGLE_ISSUER.to_owned() }),
+                Err(problem) => {
+                    eprintln!("Sign in with Google is off: GOOGLE_REDIRECT_URL {problem}: {redirect_url:?}");
+                    None
+                }
+            };
         }
         let missing: Vec<_> = VARS.iter().zip(&values).filter(|(_, v)| v.is_none()).map(|(name, _)| *name).collect();
         eprintln!("Sign in with Google is off: set {}", missing.join(", "));
         None
+    }
+}
+
+/// The callback address must parse and end at this app's callback route.
+fn check_redirect_url(url: &str) -> Result<(), String> {
+    let parsed = RedirectUrl::new(url.to_owned()).map_err(|err| format!("is not a valid URL ({err})"))?;
+    match parsed.url().path() == "/auth/google/callback" {
+        true => Ok(()),
+        false => Err("must end in /auth/google/callback".to_owned()),
     }
 }
 
@@ -183,4 +199,21 @@ pub async fn google_callback(
     session.renew();
     Identity::login(&req.extensions(), user.slug.clone()).map_err(failed)?;
     Ok(redirect(&format!("/{}/user/{}", pending.lang, user.slug)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_redirect_url;
+
+    #[test]
+    fn redirect_url_must_be_a_real_callback_address() {
+        assert!(check_redirect_url("https://heroes.example.com/auth/google/callback").is_ok());
+        for bad in [
+            "https://dc-heroes-gen.<yourdomain>/auth/google/callback",
+            "https://heroes.example.com /auth/google/callback",
+            "https://heroes.example.com/",
+        ] {
+            assert!(check_redirect_url(bad).is_err(), "{bad}");
+        }
+    }
 }
