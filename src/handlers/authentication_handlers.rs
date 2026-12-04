@@ -1,18 +1,30 @@
 // example auth: https://github.com/actix/actix-extras/blob/master/actix-identity/src/lib.rs
 
-use std::env;
-
 use actix_web::{HttpRequest, HttpResponse, Responder, get, post, web, HttpMessage};
 use actix_session::{Session, SessionExt};
 use actix_identity::Identity;
 use serde::Deserialize;
+use tera::Context;
 
 use crate::{AppData, generate_basic_context, generate_email_context, extract_identity_data, APP_NAME};
 use crate::models::{User, verify, UserData, EmailVerification, 
-    InsertableVerification, Email, PasswordResetToken, 
+    InsertableVerification, PasswordResetToken, 
     InsertablePasswordResetToken, UserRole};
 
 use super::EmailForm;
+
+/// Renders an email with links to the app and sends it. A failure is logged and the user can
+/// ask for another email, so it does not stop the request.
+async fn send_email(data: &AppData, mut ctx: Context, to: &str, subject: &str, template: &str) {
+    ctx.insert("application_url", &data.mailer.app_url);
+    let sent = match data.tmpl.render(template, &ctx) {
+        Ok(html) => data.mailer.send(to, subject, &html).await,
+        Err(err) => Err(err.into()),
+    };
+    if let Err(err) = sent {
+        eprintln!("Email not sent: {err}");
+    }
+}
 
 #[derive(Deserialize, Debug)]
 pub struct LoginForm {
@@ -183,32 +195,7 @@ pub async fn register_form_input(
             email_ctx.insert("user", &user);
             email_ctx.insert("verification", &verification);
 
-            let application_url: String;
-            let environment = env::var("ENVIRONMENT").unwrap();
-
-            if environment == "production" {
-                application_url = format!("https://www.intersectional-data.ca/{}", &lang);
-            } else {
-                application_url = format!("http://localhost:8088/{}", &lang);
-            };
-
-            email_ctx.insert("application_url", &application_url);
-
-            let rendered_email = data.tmpl.render("emails/email_verification.html", &email_ctx).unwrap();
-
-            let email = Email::new(
-                user.email.clone(), 
-                rendered_email, 
-                format!("Email Verification Code - {}", APP_NAME), 
-                data.mail_client.clone(),
-            );
-
-            let r = Email::send(&email).await;
-
-            match r {
-                Ok(()) => println!("Email sent"),
-                Err(err) => println!("Error {}", err),
-            };
+            send_email(&data, email_ctx, &user.email, &format!("Email Verification Code - {}", APP_NAME), "emails/email_verification.html").await;
             
             return HttpResponse::Found().append_header(("Location", format!("/{}/email_verification", &lang))).finish()
         },
@@ -285,32 +272,7 @@ pub async fn resend_email_verification(
             email_ctx.insert("user", &user);
             email_ctx.insert("verification", &verification);
 
-            let application_url: String;
-            let environment = env::var("ENVIRONMENT").unwrap();
-
-            if environment == "production" {
-                application_url = format!("https://www.intersectional-data.ca/{}", &lang);
-            } else {
-                application_url = format!("http://localhost:8088/{}", &lang);
-            };
-
-            email_ctx.insert("application_url", &application_url);
-
-            let rendered_email = data.tmpl.render("emails/email_verification.html", &email_ctx).unwrap();
-
-            let email = Email::new(
-                user.email.clone(), 
-                rendered_email, 
-                format!("Email Verification Code - {}", APP_NAME), 
-                data.mail_client.clone(),
-            );
-
-            let r = Email::send(&email).await;
-
-            match r {
-                Ok(()) => println!("Email sent"),
-                Err(err) => println!("Error {}", err),
-            };
+            send_email(&data, email_ctx, &user.email, &format!("Email Verification Code - {}", APP_NAME), "emails/email_verification.html").await;
         
             let rendered = data.tmpl.render("authentication/email_verification.html", &ctx).unwrap();
             HttpResponse::Ok().body(rendered)
@@ -436,36 +398,8 @@ pub async fn request_password_reset_post(
             email_ctx.insert("user", &user);
             email_ctx.insert("verification", &token);
 
-            // add application email link
-            let application_url: String;
-            let environment = env::var("ENVIRONMENT").unwrap();
-
-            if environment == "production" {
-                application_url = "https://www.intersectional-data.ca".to_string();
-            } else {
-                application_url = "http://localhost:8088".to_string();
-            };
-
-            email_ctx.insert("application_url", &application_url);
-
             email_ctx.insert("token", &token.reset_token);
-
-            let rendered_email = data.tmpl.render("emails/password_reset_email.html", &email_ctx).unwrap();
-
-            let email = Email::new(
-                user.email.clone(), 
-                rendered_email, 
-                "Password Reset - Intersectional Data".to_string(), 
-                data.mail_client.clone(),
-            );
-
-            // send email
-            let r = Email::send(&email).await;
-
-            match r {
-                Ok(()) => println!("Email sent"),
-                Err(err) => println!("Error {}", err),
-            };
+            send_email(&data, email_ctx, &user.email, &format!("Password Reset - {}", APP_NAME), "emails/password_reset_email.html").await;
 
             // redirect to page
             HttpResponse::Found().append_header(("Location", format!("/{}/password_email_sent", &lang))).finish()

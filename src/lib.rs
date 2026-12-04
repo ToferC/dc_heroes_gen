@@ -15,7 +15,6 @@ use actix_session::Session;
 use rand::{thread_rng, Rng};
 use rand::distributions::Alphanumeric;
 
-use sendgrid::SGClient;
 
 #[macro_use]
 extern crate diesel;
@@ -57,7 +56,7 @@ pub const APP_NAME: &str = "DC Heroes Character Generator";
 #[derive(Clone, Debug)]
 pub struct AppData {
     pub tmpl: Tera,
-    pub mail_client: SGClient,
+    pub mailer: models::Mailer,
     /// Sign in with Google, when configured.
     pub google: Option<handlers::GoogleConfig>,
 }

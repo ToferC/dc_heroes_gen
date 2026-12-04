@@ -4,7 +4,6 @@ use std::env;
 use actix_identity::IdentityMiddleware;
 use actix_web::cookie::Key;
 use actix_web_static_files;
-use sendgrid::SGClient;
 
 use dc_heroes_gen::APP_NAME;
 use dc_heroes_gen::handlers;
@@ -29,9 +28,11 @@ async fn main() -> std::io::Result<()> {
         Err(_) => String::from("test"),
     };
 
-    // Containers set HOST=0.0.0.0; local runs stay on loopback.
-    let host = env::var("HOST").unwrap_or_else(|_| String::from("127.0.0.1"));
-    let port = env::var("PORT").unwrap_or_else(|_| String::from("8080"));
+    // Platforms that assign PORT (Heroku, Render, Cloud Run) route to all interfaces;
+    // local runs stay on loopback. HOST overrides either.
+    let port = env::var("PORT").ok();
+    let host = env::var("HOST").unwrap_or_else(|_| String::from(if port.is_some() { "0.0.0.0" } else { "127.0.0.1" }));
+    let port = port.unwrap_or_else(|| String::from("8080"));
 
     let cookie_secret = env::var("COOKIE_SECRET_KEY").expect("Unable to find secret key");
 
@@ -39,24 +40,14 @@ async fn main() -> std::io::Result<()> {
     
     database::init();
 
-    // SendGrid email API
-    let sendgrid_var = env::var("SENDGRID_API_KEY");
-    let sendgrid_key: String;
-
-    match sendgrid_var {
-        Ok(key) => sendgrid_key = key,
-        Err(err) => panic!("Must supply API key in env variables to use: {}", err),
-    };
+    let mailer = dc_heroes_gen::models::Mailer::from_env();
 
     println!("Serving {} on {}:{}", APP_NAME, &host, &port);
 
     HttpServer::new(move || {
-        // mail client
-        let sg = SGClient::new(sendgrid_key.clone());
-
         let data = web::Data::new(AppData {
             tmpl: templates(),
-            mail_client: sg,
+            mailer: mailer.clone(),
             google: handlers::GoogleConfig::from_env(),
         });
 
