@@ -1,8 +1,9 @@
 //! Play mode: the creator tracks damage on BODY, MIND and SPIRIT and spends or gains Hero
-//! Points during a session. Every change returns the play panel.
+//! Points during a session, in a column beside the character sheet (`?play`). Every change
+//! returns the play panel and the sheet's Hero Points.
 
 use actix_identity::Identity;
-use actix_web::{get, post, web, HttpRequest};
+use actix_web::{get, post, web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use tera::Context;
 
@@ -19,24 +20,20 @@ fn owned_sheet(user: &CurrentUser, slug: &str) -> Result<CharacterSheet, CustomE
     Ok(sheet)
 }
 
-fn insert_play(ctx: &mut Context, sheet: &CharacterSheet) {
+pub(super) fn insert_play(ctx: &mut Context, sheet: &CharacterSheet) {
     ctx.insert("character", &sheet.character);
     ctx.insert("conditions", &sheet.conditions());
     ctx.insert("hero_points", &sheet.hero_points());
 }
 
+/// The play column on the character sheet.
 #[get("/{lang}/character/{slug}/play")]
-pub async fn play_character(
-    data: web::Data<AppData>,
-    path: web::Path<(String, String)>,
-    id: Option<Identity>,
-    user: CurrentUser,
-    req: HttpRequest,
-) -> HandlerResult {
+pub async fn play_character(path: web::Path<(String, String)>, user: CurrentUser) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    insert_play(&mut ctx, &owned_sheet(&user, &slug)?);
-    render(&data, "characters/play.html", &ctx)
+    let sheet = owned_sheet(&user, &slug)?;
+    Ok(HttpResponse::SeeOther()
+        .insert_header(("Location", format!("/{lang}/character/{}?play", sheet.character.slug)))
+        .finish())
 }
 
 /// One play change: a damage box clicked, damage or Hero Points adjusted or set, or recovery.
@@ -107,5 +104,6 @@ pub async fn update_play(
     let form: PlayForm = serde_html_form::from_bytes(&body)?;
     apply(&owned_sheet(&user, &slug)?, form)?;
     insert_play(&mut ctx, &CharacterSheet::load(&slug)?);
+    ctx.insert("oob", &true);
     render(&data, "characters/_play.html", &ctx)
 }

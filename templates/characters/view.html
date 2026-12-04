@@ -57,11 +57,33 @@
     }
     @media (max-width: 767.98px) { .portrait { order: -1; } .portrait img { max-height: 20rem; } }
 
+    /* Play column: beside the sheet on wide screens, kept in view while scrolling */
+    .sheet.playing { max-width: 92rem; }
+    @media (min-width: 992px) {
+        .playing .sheet-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); gap: 1.5rem; align-items: start; }
+        .play-column { order: 2; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+    }
+    @media (max-width: 991.98px) { .play-column { margin-bottom: 1.5rem; } }
+    .play-number { font-size: 1.75rem; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: center; }
+    .play-number-sm { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+    .damage-boxes { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .damage-box {
+        width: 2rem; height: 2rem; padding: 0;
+        border: 2px solid var(--bs-secondary-color);
+        border-radius: .35rem;
+        background: var(--bs-body-bg);
+    }
+    .damage-box:hover, .damage-box:focus-visible { border-color: var(--bs-danger); }
+    .damage-box.negative { border-style: dashed; border-color: var(--bs-danger-border-subtle); }
+    .damage-box.filled { background: var(--bs-danger); border-color: var(--bs-danger); }
+    .damage-box.filled.negative { background: var(--bs-danger-text-emphasis); }
+    @media (pointer: coarse) { .damage-box { width: 2.5rem; height: 2.5rem; } }
+
     .sheet details > summary { cursor: pointer; font-weight: 600; padding: .25rem 0; }
     .prose { white-space: pre-line; }
 </style>
 
-<article class="sheet py-3">
+<article class="sheet py-3{% if playing %} playing{% endif %}">
     <header class="d-flex flex-wrap align-items-start gap-2 mb-3">
         <div class="me-auto">
             <h1 class="mb-0">{{ character.name }}</h1>
@@ -70,7 +92,8 @@
         <button type="button" class="btn btn-sm btn-outline-secondary" id="copy-stat-block"
                 data-copied="{{ fluent(key="copied", lang=lang) }}">{{ fluent(key="copy-stat-block", lang=lang) }}</button>
         {% if can_edit %}
-        <a class="btn btn-sm btn-success" href="/{{ lang }}/character/{{ character.slug }}/play">{{ fluent(key="play", lang=lang) }}</a>
+        <a class="btn btn-sm {% if playing %}btn-success active{% else %}btn-outline-success{% endif %}" aria-pressed="{{ playing }}"
+           href="/{{ lang }}/character/{{ character.slug }}{% if not playing %}?play{% endif %}">{{ fluent(key="play", lang=lang) }}</a>
         <a class="btn btn-sm btn-primary" href="/{{ lang }}/character/{{ character.slug }}/edit">{{ fluent(key="edit", lang=lang) }}</a>
         {% endif %}
         {% if signed_in %}
@@ -82,6 +105,15 @@
         {% endif %}
     </header>
 
+    <div class="sheet-layout">
+    {% if playing %}
+    <aside class="play-column" aria-labelledby="play-heading">
+        <h2 id="play-heading" class="visually-hidden">{{ fluent(key="play", lang=lang) }}</h2>
+        <p class="small text-body-secondary mb-2">{{ fluent(key="play-help", lang=lang) }}</p>
+        {% include "characters/_play.html" %}
+    </aside>
+    {% endif %}
+    <div class="sheet-main">
     {% set b = stat_block %}
     <div class="sheet-top{% if character.image_url %} has-image{% endif %}">
     <section class="sheet-card" aria-label="{{ fluent(key="stat-block", lang=lang) }}">
@@ -92,7 +124,7 @@
         </div>
         <div class="derived">
             <div class="attr"><span class="attr-label">{{ fluent(key="initiative", lang=lang) | upper }}</span><span class="attr-value">{{ b.initiative }}</span></div>
-            <div class="attr"><span class="attr-label">{{ fluent(key="hero-points", lang=lang) | upper }}</span><span class="attr-value">{{ b.hero_points }}</span></div>
+            <div class="attr"><span class="attr-label">{{ fluent(key="hero-points", lang=lang) | upper }}</span><span id="sheet-hero-points" class="attr-value">{{ b.hero_points }}</span></div>
         </div>
 
         <dl class="stat-lines">
@@ -162,6 +194,8 @@
 {{ self::text_line(label=fluent(key="tab-power", lang=lang), entries=b.powers) }}{{ self::text_line(label=fluent(key="tab-skill", lang=lang), entries=b.skills) }}{{ self::text_line(label=fluent(key="tab-advantage", lang=lang), entries=b.advantages) }}{{ self::text_line(label=fluent(key="tab-drawback", lang=lang), entries=b.drawbacks) }}{{ self::text_line(label=fluent(key="equipment", lang=lang), entries=b.equipment) }}{% for field in ["alter_ego", "motivation", "occupation"] %}{% if character[field] %}{{ fluent(key=field | replace(from="_", to="-"), lang=lang) }}: {{ character[field] }}
 {% endif %}{% endfor %}{{ fluent(key="wealth", lang=lang) }}: {{ character.wealth }}{% if b.any_linked %}
 * {{ fluent(key="linked", lang=lang) }}{% endif %}</textarea>
+    </div>
+    </div>
 </article>
 {% endblock content %}
 

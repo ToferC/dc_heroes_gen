@@ -366,7 +366,7 @@ async fn play_tracks_damage_and_hero_points() {
     let code = generate_unique_code(8, false).to_lowercase();
     let (alice, bob) = (new_user(&code, "player"), new_user(&code, "watcher"));
     let (alice_cookie, bob_cookie) = (log_in(&app, &alice).await, log_in(&app, &bob).await);
-    let mut data = CharacterData { hero_points: Some(40), ..CharacterData::new(&format!("Player {code}")) };
+    let mut data = CharacterData { hero_points: Some(40), public: true, ..CharacterData::new(&format!("Player {code}")) };
     data.attributes.body = 5;
     let hero = Character::create(alice.id, &data).unwrap();
     let play = |form: &str, cookie: &Cookie<'static>| test::TestRequest::post()
@@ -379,7 +379,12 @@ async fn play_tracks_damage_and_hero_points() {
         (c.damage.body_damage, c.damage.mind_damage, c.data.hero_points)
     };
 
-    assert_eq!(send(&app, test::TestRequest::get().uri(&format!("/en/character/{}/play", hero.slug)).cookie(alice_cookie.clone())).await.status(), StatusCode::OK);
+    let sheet = |query: &str, cookie: &Cookie<'static>| test::TestRequest::get()
+        .uri(&format!("/en/character/{}{query}", hero.slug)).cookie(cookie.clone());
+    assert_eq!(location(&send(&app, sheet("/play", &alice_cookie)).await), format!("/en/character/{}?play", hero.slug));
+    let body = |res| async { String::from_utf8(test::read_body(res).await.to_vec()).unwrap() };
+    assert!(body(send(&app, sheet("?play", &alice_cookie)).await).await.contains(r#"id="play""#), "the sheet shows the play column");
+    assert!(!body(send(&app, sheet("", &alice_cookie)).await).await.contains(r#"id="play""#));
     send(&app, play("track=Body&toggle=3", &alice_cookie)).await;
     assert_eq!(state().0, 3);
     send(&app, play("track=Body&toggle=3", &alice_cookie)).await;
@@ -391,6 +396,7 @@ async fn play_tracks_damage_and_hero_points() {
     let html = String::from_utf8(test::read_body(send(&app, play("hero_delta=-5", &alice_cookie)).await).await.to_vec()).unwrap();
     assert_eq!(state().2, Some(35));
     assert!(html.contains("Unconscious") && html.contains(">35<"), "BODY 5 with 7 damage is down");
+    assert!(html.contains(r#"id="sheet-hero-points" class="attr-value" hx-swap-oob="true">35<"#), "the sheet's Hero Points update too");
     send(&app, play("hero_points=50", &alice_cookie)).await;
     send(&app, play("action=recover", &alice_cookie)).await;
     assert_eq!(state(), (0, 0, Some(50)));
@@ -398,7 +404,9 @@ async fn play_tracks_damage_and_hero_points() {
 
     // Only the creator plays the character.
     assert_eq!(location(&send(&app, play("track=Body&delta=5", &bob_cookie)).await), "/en/not_authorized");
-    assert_eq!(location(&send(&app, test::TestRequest::get().uri(&format!("/en/character/{}/play", hero.slug)).cookie(bob_cookie.clone())).await), "/en/not_authorized");
+    assert_eq!(location(&send(&app, sheet("/play", &bob_cookie)).await), "/en/not_authorized");
+    let bob_view = body(send(&app, sheet("?play", &bob_cookie)).await).await;
+    assert!(bob_view.contains(&hero.data.name) && !bob_view.contains(r#"id="play""#), "others see the sheet without the play column");
     assert_eq!(state().0, 0);
 
     User::delete(alice.id).unwrap();
