@@ -1,0 +1,14 @@
+{#- A searchable picker for catalog names (see static/js/picker.js). Set before including:
+    picker_options (a catalog key), picker_name (the field), picker_title, picker_placeholder,
+    and optionally picker_owned (selector of the list holding taken names, as data-name)
+    and picker_submit (selector of the submit button to use). -#}
+<div class="picker" data-options="options-{{ picker_options }}"
+     {% if picker_owned %}data-owned="{{ picker_owned }}"{% endif %} {% if picker_submit %}data-submit="{{ picker_submit }}"{% endif %}>
+    <div class="picker-head">
+        <strong>{{ picker_title }}</strong>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-picker-close>{{ fluent(key="done", lang=lang) }}</button>
+    </div>
+    <input class="form-control" type="search" name="{{ picker_name }}" role="combobox" aria-expanded="false"
+           aria-autocomplete="list" autocomplete="off" placeholder="{{ picker_placeholder }}" aria-label="{{ picker_title }}">
+    <ul class="picker-list" role="listbox" aria-label="{{ picker_title }}"></ul>
+</div>

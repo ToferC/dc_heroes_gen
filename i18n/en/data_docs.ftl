@@ -328,3 +328,13 @@ figure-slight_male = Slight male
 figure-slight_female = Slight female
 figure-muscular_male = Muscular male
 figure-muscular_female = Muscular female
+
+# Catalog pickers
+done = Done
+taken = Already taken
+no-matches = No matches
+group-physical = Physical
+group-mental = Mental
+group-mystical = Mystical
+group-other = Other
+group-skill = Skills

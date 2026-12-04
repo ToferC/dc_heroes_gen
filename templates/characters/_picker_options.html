@@ -1,0 +1,14 @@
+{#- The option lists the pickers copy from, one per catalog key, grouped where entries have a group. -#}
+{% for key, items in catalog %}
+<template id="options-{{ key }}">
+    {% set_global group = "" %}
+    {% for o in items %}
+    {% if o.group and o.group != group %}{% set_global group = o.group %}<li class="picker-group" role="presentation">{{ fluent(key="group-" ~ o.group, lang=lang) }}</li>{% endif %}
+    <li class="picker-option" role="option" data-name="{{ o.name }}">
+        <span><span class="picker-name">{{ o.name }}</span><span class="picker-detail">{{ o.detail }}</span></span>
+        <span class="picker-owned" aria-label="{{ fluent(key="taken", lang=lang) }}">✓</span>
+    </li>
+    {% endfor %}
+    <li class="picker-empty" role="presentation">{{ fluent(key="no-matches", lang=lang) }}</li>
+</template>
+{% endfor %}

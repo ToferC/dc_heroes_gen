@@ -91,10 +91,12 @@
                 <button class="btn btn-outline-danger" name="action" value="remove_ability:{{ loop.index0 }}" aria-label="{{ fluent(key="remove", lang=lang) }} {{ ab.name }}">&times;</button>
             </div>
             {% endfor %}
-            <div class="input-group input-group-sm adder">
-                <input name="new_ability" list="catalog-gadget-ability" class="form-control" autocomplete="off"
-                       placeholder="{{ fluent(key="search-power", lang=lang) }}" aria-label="{{ fluent(key="powers-and-skills", lang=lang) }}">
-                <button class="btn btn-outline-primary" name="action" value="add_ability">{{ fluent(key="add", lang=lang) }}</button>
+            <div class="adder">
+                {% set picker_options = "Gadget" %}{% set picker_name = "new_ability" %}{% set picker_owned = "" %}
+                {% set picker_submit = "[value=add_ability]" %}{% set picker_title = fluent(key="powers-and-skills", lang=lang) %}
+                {% set picker_placeholder = fluent(key="search-power", lang=lang) %}
+                {% include "characters/_picker.html" %}
+                <button class="visually-hidden" name="action" value="add_ability" tabindex="-1">{{ fluent(key="add", lang=lang) }}</button>
             </div>
         </section>
 
