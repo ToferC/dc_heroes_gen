@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ap::ap_cost;
 use super::catalog::{self, Attribute};
-use super::cost::{ability_cost, modifier_total, purchase, resolve_all, Ability, Pick};
+use super::cost::{ability_cost, modifier_note, modifier_total, purchase, resolve_all, Ability, Pick};
 
 /// Reliability Number → Factor Cost modifier.
 pub const RELIABILITY: &[(u32, i32)] = &[(0, 3), (2, 2), (3, 1), (5, 0), (7, -1), (9, -2), (11, -3)];
@@ -118,8 +118,8 @@ impl GadgetDesign {
         let reliability = |r: u32| (r > 0).then(|| format!("R#: {r}"));
         let parts: Vec<String> = match self {
             GadgetDesign::Standard(g) => g.attributes.iter()
-                .map(|a| format!("{:?}: {}", a.attribute, a.aps))
-                .chain(g.abilities.iter().map(|a| format!("{}: {}", a.name, a.aps)))
+                .map(|a| format!("{:?}: {}{}", a.attribute, a.aps, modifier_note(&a.modifiers)))
+                .chain(g.abilities.iter().map(|a| format!("{}: {}{}", a.name, a.aps, modifier_note(&a.modifiers))))
                 .chain([("AV", g.av), ("EV", g.ev), ("Range", g.range)].into_iter()
                     .filter(|(_, aps)| *aps > 0)
                     .map(|(label, aps)| format!("{label}: {aps}")))
@@ -342,6 +342,15 @@ mod tests {
             name: "Wrist Bracers".into(), reliability: 0, attributes: vec![attr(Attribute::Body, 10)], ..Default::default()
         });
         assert_eq!(bracers.summary(), "Wrist Bracers [Body: 10]");
+        let bomb = Ability {
+            modifiers: vec![Pick { name: "Miscellaneous Limitation".into(), level: None, value: Some(-2) }],
+            ..power("Bomb", 20)
+        };
+        let robot = GadgetDesign::Standard(Gadget {
+            name: "Giant Robot".into(), reliability: 5, attributes: vec![attr(Attribute::Body, 15)], abilities: vec![bomb],
+            ..Default::default()
+        });
+        assert_eq!(robot.summary(), "Giant Robot [Body: 15, Bomb: 20 (Limitation: Miscellaneous Limitation (2)), R#: 5]");
         let fan = GadgetDesign::Omni(OmniGadget { name: "Fan".into(), aps: 10, reliability: 5, ranges: vec![OmniRange::A, OmniRange::C] });
         assert_eq!(fan.summary(), "Fan [Omni-Gadget AC: 10, R#: 5]");
     }
