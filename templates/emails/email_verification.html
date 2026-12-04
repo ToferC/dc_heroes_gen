@@ -11,9 +11,9 @@
     <div class="card card-body">
         <P>{{ fluent(key="hello", lang=lang )}}</P>
         
-        <p>{{ fluent(key="email-registered-with", lang=lang )}} <a href="{{ application_url }}"> {{ fluent(key="name", lang=lang )}}</a>. {{ fluent(key="registered-in-error", lang=lang )}}</p>
+        <p>{{ fluent(key="email-registered-with", lang=lang )}} <a href="{{ application_url }}/{{ lang }}"> {{ fluent(key="name", lang=lang )}}</a>. {{ fluent(key="registered-in-error", lang=lang )}}</p>
 
-        <p>{{ fluent(key="register-instructions", lang=lang )}} <a href="{{ application_url }}/email_verification">{{ fluent(key="verification-page", lang=lang )}}</a>.</p>
+        <p>{{ fluent(key="register-instructions", lang=lang )}} <a href="{{ application_url }}/{{ lang }}/email_verification">{{ fluent(key="verification-page", lang=lang )}}</a>.</p>
 
         <p>{{ fluent(key="your-code", lang=lang )}}</p>
 
@@ -21,7 +21,7 @@
             <p><strong>{{ verification.activation_code }}</strong></p>
         </div>
 
-        <p>{{ fluent(key="time-limit", lang=lang )}} <a href="{{ application_url }}/resend_email_verification">{{ fluent(key="request-another-code", lang=lang )}}</a>.</p>
+        <p>{{ fluent(key="time-limit", lang=lang )}} <a href="{{ application_url }}/{{ lang }}/resend_email_verification">{{ fluent(key="request-another-code", lang=lang )}}</a>.</p>
 
         <p>{{ fluent(key="thank-you", lang=lang )}}</p>
 

@@ -8,7 +8,6 @@ use actix_web::dev::{Service, ServiceResponse};
 use actix_web::http::header::LOCATION;
 use actix_web::http::StatusCode;
 use actix_web::{test, web, App};
-use sendgrid::SGClient;
 
 use dc_heroes_gen::handlers::configure_services;
 use dc_heroes_gen::models::*;
@@ -69,7 +68,7 @@ macro_rules! app {
         database::init();
         test::init_service(
             App::new()
-                .app_data(web::Data::new(AppData { tmpl: templates(), mail_client: SGClient::new("test".to_owned()), google: None }))
+                .app_data(web::Data::new(AppData { tmpl: templates(), mailer: Mailer::new("test".to_owned(), "app@example.com".to_owned(), "http://localhost:8080"), google: None }))
                 .app_data(web::Data::new(dc_heroes_gen::graphql::schema()))
                 .configure(configure_services)
                 .wrap(IdentityMiddleware::default())
