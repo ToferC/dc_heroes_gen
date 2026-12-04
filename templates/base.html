@@ -67,7 +67,18 @@
         :root[data-bs-theme="light"] .theme-icon-sun { display: none; }
 
         /* Readable links in both themes (overrides MDB's fixed blue) */
-        a:not(.btn):not(.nav-link):not(.navbar-brand):not(.dropdown-item) { color: var(--bs-link-color); }
+        a:not(.btn):not(.nav-link):not(.navbar-brand):not(.dropdown-item):not(.hero-card) { color: var(--bs-link-color); }
+
+        /* Default art for a character without an image: a shadowy figure over a night city.
+           An image placed over it hides it. */
+        .figure-art { background: var(--figure) center / cover, url(/static/figures/city.svg) center / cover; }
+        .figure-slight_male { --figure: url(/static/figures/slight_male.svg); }
+        .figure-slight_female { --figure: url(/static/figures/slight_female.svg); }
+        .figure-muscular_male { --figure: url(/static/figures/muscular_male.svg); }
+        .figure-muscular_female { --figure: url(/static/figures/muscular_female.svg); }
+        .figure-picker label { width: 4.5rem; aspect-ratio: 3 / 4; border-radius: .5rem; cursor: pointer; border: 3px solid transparent; }
+        .figure-picker .btn-check:checked + label { border-color: var(--bs-primary); }
+        .figure-picker .btn-check:focus-visible + label { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
     </style>
     {% endblock style %}
 

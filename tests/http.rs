@@ -9,7 +9,7 @@ use actix_web::http::header::LOCATION;
 use actix_web::http::StatusCode;
 use actix_web::{test, web, App};
 
-use dc_heroes_gen::handlers::configure_services;
+use dc_heroes_gen::handlers::{configure_services, HEROES_PER_PAGE};
 use dc_heroes_gen::models::*;
 use dc_heroes_gen::{database, generate_unique_code, session_middleware, templates, AppData};
 
@@ -554,4 +554,41 @@ async fn users_delete_their_own_account_and_admins_any() {
     for user in [bob.id, admin.id] {
         User::delete(user).unwrap();
     }
+}
+
+#[actix_web::test]
+#[ignore]
+async fn home_grid_loads_heroes_a_page_at_a_time_with_their_figures() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let carol = new_user(&code, "carol");
+    let cookie = log_in(&app, &carol).await;
+
+    // A figure is chosen at creation and shown when there is no image.
+    let res = send(&app, test::TestRequest::post().uri("/en/characters").cookie(cookie.clone())
+        .set_form([("name", format!("Wisp {code}")), ("figure", "slight_female".to_owned())])).await;
+    let slug = location(&res).trim_start_matches("/en/character/").trim_end_matches("/edit").to_owned();
+    assert_eq!(CharacterSheet::load(&slug).unwrap().character.data.figure, Figure::SlightFemale);
+
+    let names: Vec<_> = (0..HEROES_PER_PAGE + 1).map(|i| format!("Grid {code} {i:02}")).collect();
+    for name in &names {
+        Character::create(carol.id, &CharacterData { public: true, ..CharacterData::new(name) }).unwrap();
+    }
+
+    // The newest hero comes first, and the last card on each page loads the next.
+    let home = String::from_utf8(test::read_body(send(&app, test::TestRequest::get().uri("/en")).await).await.to_vec()).unwrap();
+    assert!(home.contains(names.last().unwrap()), "newest hero on the first page");
+    assert!(home.contains(&format!("by carol{code}")) && home.contains(" HP</span>"));
+    assert_eq!(home.matches("class=\"hero-card\"").count() as i64, HEROES_PER_PAGE);
+    assert!(home.contains("hx-get=\"/en/heroes?page=1\""));
+
+    // Following the pages reaches every hero, and the last page has no loader.
+    let (mut page, mut seen) = (1, home);
+    loop {
+        let body = String::from_utf8(test::read_body(send(&app, test::TestRequest::get().uri(&format!("/en/heroes?page={page}"))).await).await.to_vec()).unwrap();
+        seen.push_str(&body);
+        if !body.contains("hx-get") { break; }
+        page += 1;
+    }
+    assert!(names.iter().all(|n| seen.contains(n)), "every hero appears");
 }

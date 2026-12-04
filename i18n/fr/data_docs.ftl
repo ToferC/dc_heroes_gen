@@ -317,3 +317,14 @@ code-failed = Ce code est erroné ou a expiré. Vérifiez-le ou demandez un autr
 password-too-short = Le mot de passe doit comporter au moins 12 caractères.
 profile-failed = Ce nom d'utilisateur ou ce courriel est invalide ou déjà utilisé.
 delete-failed = Ce n'est pas le nom d'utilisateur. Saisissez-le exactement pour supprimer le compte.
+
+# Home page hero grid and default art
+heroes = Héros
+new-character = Nouveau personnage
+no-heroes = Aucun héros public pour l’instant.
+by = par
+figure = Silhouette par défaut
+figure-slight_male = Homme mince
+figure-slight_female = Femme mince
+figure-muscular_male = Homme musclé
+figure-muscular_female = Femme musclée

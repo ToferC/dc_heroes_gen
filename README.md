@@ -26,6 +26,9 @@ into a classic stat block you can read on any screen or paste into a forum post.
   a column beside the character sheet that stays in view as you scroll.
 - **GraphQL API** — the catalog, characters, stat blocks, cost quotes, and every builder and
   play action, with the same validation and permissions as the web app.
+- **Hero gallery** — the home page shows public heroes as cards (image, name, alter ego,
+  Hero Points and creator), newest first, loading 36 more as you scroll. A character without
+  an image shows a shadowy figure — slight or muscular, male or female — chosen at creation.
 - **Sharing** — anyone can browse and search public characters; only a character's creator
   can edit it; signed-in users can clone a public character into their own private copy.
 - **Search** by name, alter ego, or any power, skill, advantage or drawback.

@@ -19,7 +19,7 @@ use crate::rules::catalog::{self, DEFAULT_HERO_POINTS};
 use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostSheet, Pick};
 use crate::rules::condition::{condition, Condition, Track};
 use crate::rules::gadget::{GadgetDesign, RELIABILITY};
-use crate::schema::{characters, gadgets, traits};
+use crate::schema::{characters, gadgets, traits, users};
 
 /// Largest APs accepted for any Attribute, Power, Skill or Wealth.
 pub const MAX_APS: i32 = 100;
@@ -79,6 +79,22 @@ impl From<&AttributeAps> for Attributes {
     }
 }
 
+/// The silhouette shown for a character without an image.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, DbEnum, Serialize, Deserialize, async_graphql::Enum)]
+#[ExistingTypePath = "crate::schema::sql_types::Figures"]
+#[serde(rename_all = "snake_case")]
+pub enum Figure {
+    SlightMale,
+    SlightFemale,
+    #[default]
+    MuscularMale,
+    MuscularFemale,
+}
+
+impl Figure {
+    pub const ALL: [Figure; 4] = [Figure::SlightMale, Figure::SlightFemale, Figure::MuscularMale, Figure::MuscularFemale];
+}
+
 /// The fields a player edits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
 #[diesel(table_name = characters)]
@@ -102,6 +118,8 @@ pub struct CharacterData {
     pub hero_points: Option<i32>,
     #[serde(default)]
     pub image_url: Option<String>,
+    #[serde(default)]
+    pub figure: Figure,
     pub wealth: i32,
     /// Parsed separately from forms (see `handlers::characters`).
     #[diesel(embed)]
@@ -150,6 +168,7 @@ impl CharacterData {
             budget: DEFAULT_HERO_POINTS as i32,
             hero_points: None,
             image_url: None,
+            figure: Figure::default(),
             wealth: 0,
             attributes: AttributeAps::default(),
             public: false,
@@ -313,6 +332,19 @@ impl Character {
             .filter(characters::public.eq(true))
             .order(characters::name.asc())
             .select(Character::as_select())
+            .load(&mut conn)?)
+    }
+
+    /// A page of public characters, newest first, each with its creator's user name.
+    pub fn public_page(offset: i64, limit: i64) -> Result<Vec<(Self, String)>, CustomError> {
+        let mut conn = connection()?;
+        Ok(characters::table
+            .inner_join(users::table.on(users::id.eq(characters::owner_id)))
+            .filter(characters::public.eq(true))
+            .order((characters::created_at.desc(), characters::id.desc()))
+            .offset(offset)
+            .limit(limit)
+            .select((Character::as_select(), users::user_name))
             .load(&mut conn)?)
     }
 
@@ -677,6 +709,12 @@ impl CharacterSheet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn figures_are_named_as_in_forms_and_css() {
+        let names: Vec<_> = Figure::ALL.iter().map(|f| serde_json::to_string(f).unwrap()).collect();
+        assert_eq!(names, [r#""slight_male""#, r#""slight_female""#, r#""muscular_male""#, r#""muscular_female""#]);
+    }
 
     fn sheet(data: CharacterData, traits: Vec<TraitData>) -> CharacterSheet {
         let now = chrono::Utc::now().naive_utc();

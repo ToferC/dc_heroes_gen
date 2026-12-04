@@ -8,9 +8,16 @@ pub mod sql_types {
     #[derive(diesel::query_builder::QueryId, diesel::sql_types::SqlType)]
     #[diesel(postgres_type(name = "trait_kinds"))]
     pub struct TraitKinds;
+
+    #[derive(diesel::query_builder::QueryId, diesel::sql_types::SqlType)]
+    #[diesel(postgres_type(name = "figures"))]
+    pub struct Figures;
 }
 
 diesel::table! {
+    use diesel::sql_types::*;
+    use super::sql_types::Figures;
+
     characters (id) {
         id -> Uuid,
         owner_id -> Uuid,
@@ -41,6 +48,7 @@ diesel::table! {
         body_damage -> Int4,
         mind_damage -> Int4,
         spirit_damage -> Int4,
+        figure -> Figures,
     }
 }
 
