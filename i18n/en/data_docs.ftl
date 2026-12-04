@@ -6,7 +6,6 @@ welcome-to = Welcome to the DC Heroes Character Generator
 app-name = DC Heroes Character Generator
 -app-name-extra = DC Heroes Character Generator
 app-description = { -app-name-extra } builds and costs characters for the DC Heroes RPG, 3rd edition.
--user-support-email = usersupport@intersectional-data.ca
 
 ## Base & Navbar
 button-explore-demo-data = Explore demonstration data
@@ -67,7 +66,7 @@ update-password = Update Password
 verify-email = Verify your email
 enter-key = Please enter the code you received at { $useremail } to complete your registration.
 code = Code
-code-helper = Enter the five digit code you received at the email you used to register.
+code-helper = Enter the five-character code from the email we sent you.
 verify = Verify
 
 ## Request Password Reset
@@ -139,19 +138,20 @@ delete-button = Delete
 ## Email Verification
 hello = Hello and welcome to the DC Heroes Character Generator
 email-registered-with = Your email address has been registered with
-registered-in-error = If you think this is an error, please contact { -user-support-email }.
+registered-in-error = If you didn't register, you can ignore this email.
 register-instructions = If this is you, and you would like to verify your account, please enter the code below on
 verification-page = the verification page
 your-code = Your code is:
-time-limit = You have 60 minutes to enter this code to verify your account. If you need to, you can
+time-limit = You have 30 minutes to enter this code. If you need to, you can
 request-another-code = request another code
 thank-you = Thank you,
-user-support-signature = usersupport@intersectional-data.ca
+user-support-signature = The { -app-name-extra }
 
 ## Password reset request
-password-reset-received = We received a request to reset your password on { -app-name-extra }. If you think this is an error, please contact { -user-support-email }.
+password-reset-received = We received a request to reset your password on { -app-name-extra }. If it wasn't you, you can ignore this email.
 if-you-instructions = If this was you, You can reset your password through the following link.
-from-login-screen = from the log in screen.
+reset-time-limit = This link works for 30 minutes. If it has expired, you can
+request-another-link = request another link
 
 ## Errors
 
@@ -312,3 +312,6 @@ status-down = Incapacitated
 status-down-body = Unconscious
 status-critical = Critical
 status-critical-body = Dead
+login-failed = That email and password don't match an account.
+code-failed = That code is wrong or has expired. Check it, or request another code.
+password-too-short = Passwords need at least 12 characters.

@@ -32,10 +32,7 @@
                 <br>
         
                 <button 
-                    class="btn g-recaptcha btn-danger" 
-                    data-sitekey="6LfAltkZAAAAAN7rJGBvRUPm36M1aiL7q2a8SznA" 
-                    data-callback='onSubmit' 
-                    data-action='submit'
+                    class="btn btn-danger" 
                     type=submit
                     >{{ fluent(key="delete-button", lang=lang )}}</button>
 
@@ -47,13 +44,4 @@
 {% endblock content %}
 
 {% block scripts %}
-<script>
-
-    window.onSubmit = onSubmit;
-
-    function onSubmit(token) {
-    document.getElementById("deleteForm").submit();
-    };
-
-</script>
 {% endblock scripts %}

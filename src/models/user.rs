@@ -82,6 +82,43 @@ impl From<SlimUser> for LoggedUser {
     }
 }
 
+/// Shortest password accepted.
+pub const MIN_PASSWORD_LEN: usize = 12;
+
+/// Emails are compared and stored in lower case, without surrounding spaces.
+pub fn normalize_email(email: &str) -> String {
+    email.trim().to_lowercase()
+}
+
+diesel::define_sql_function!(fn lower(x: diesel::sql_types::Text) -> diesel::sql_types::Text);
+
+fn bad_request(message: &str) -> CustomError {
+    CustomError::new(400, message.to_owned())
+}
+
+fn check_password(password: &str) -> Result<(), CustomError> {
+    match password.chars().count() >= MIN_PASSWORD_LEN {
+        true => Ok(()),
+        false => Err(bad_request("Password too short")),
+    }
+}
+
+impl UserData {
+    /// A user name of 1 to 32 characters that makes a slug, an email that fits, and a long
+    /// enough password.
+    fn validate(&self) -> Result<(), CustomError> {
+        let name = self.user_name.trim();
+        if name.is_empty() || name.chars().count() > 32 || name.to_snake_case().is_empty() {
+            return Err(bad_request("User name must be 1 to 32 characters, with letters or digits"));
+        }
+        let email = normalize_email(&self.email);
+        if email.len() > 128 || !email.contains('@') {
+            return Err(bad_request("Invalid email address"));
+        }
+        check_password(&self.password)
+    }
+}
+
 impl From<UserData> for InsertableUser {
     fn from(user_data: UserData) -> Self {
         let UserData {
@@ -97,9 +134,9 @@ impl From<UserData> for InsertableUser {
         let hash = make_hash(&password, &salt).as_bytes().to_vec();
         
         Self {
-            user_name: user_name.clone(),
-            slug: user_name.clone().to_snake_case(),
-            email,
+            slug: user_name.to_snake_case(),
+            user_name,
+            email: normalize_email(&email),
             hash: Some(hash),
             created_at: chrono::Local::now().naive_local(),
             salt: Some(salt),
@@ -112,6 +149,7 @@ impl From<UserData> for InsertableUser {
 
 impl User {
     pub fn create(user_data: UserData) -> Result<Self, CustomError> {
+        user_data.validate()?;
         let mut conn = database::connection()?;
         let insertable_user = InsertableUser::from(user_data.clone());
         let user = diesel::insert_into(users::table)
@@ -146,18 +184,14 @@ impl User {
         Ok(user)
     }
 
-    pub fn find_from_email(email: &String) -> Result<Self, CustomError> {
+    /// The account with this email, in any case (older accounts may be stored in mixed case).
+    pub fn find_from_email(email: &str) -> Result<Self, CustomError> {
         let mut conn = database::connection()?;
-        let user: User = users::table.filter(users::email.eq(email)).first(&mut conn)?;
-        Ok(user)
+        Ok(users::table.filter(lower(users::email).eq(normalize_email(email))).first(&mut conn)?)
     }
 
-    pub fn find_slim_from_email(email: &String) -> Result<SlimUser, CustomError> {
-        let mut conn = database::connection()?;
-        let user: User = users::table.filter(users::email.eq(email)).first(&mut conn)?;
-
-        let sl = SlimUser::from(user);
-        Ok(sl)
+    pub fn find_slim_from_email(email: &str) -> Result<SlimUser, CustomError> {
+        Self::find_from_email(email).map(SlimUser::from)
     }
 
     pub fn get_from_slug(slug: &String) -> Result<User, CustomError> {
@@ -194,19 +228,18 @@ impl User {
         Ok(user)
     }
 
-    pub fn update_password(user_id: Uuid, password: &String) -> Result<Self, CustomError> {
+    /// Sets a new password from a reset link, which also proves the email address.
+    pub fn reset_password(user_id: Uuid, password: &str) -> Result<Self, CustomError> {
+        check_password(password)?;
         let mut conn = database::connection()?;
-
         let salt = make_salt();
-
-        let user = diesel::update(users::table)
-            .filter(users::id.eq(user_id))
+        Ok(diesel::update(users::table.find(user_id))
             .set((
-                users::hash.eq(Some(make_hash(&password, &salt).as_bytes().to_vec())),
+                users::hash.eq(Some(make_hash(password, &salt).into_bytes())),
                 users::salt.eq(Some(salt)),
+                users::validated.eq(true),
             ))
-            .get_result(&mut conn)?;
-        Ok(user)
+            .get_result(&mut conn)?)
     }
 
     pub fn delete(id: Uuid) -> Result<usize, CustomError> {
@@ -360,10 +393,9 @@ pub fn make_hash(password: &str, salt: &str) -> String {
 
 /// Checks a password; accounts without one (Google sign-in only) never match.
 pub fn verify(user: &User, password: &str) -> bool {
-    match (&user.hash, &user.salt) {
-        (Some(hash), Some(salt)) => make_hash(password, salt).as_bytes() == hash.as_slice(),
-        _ => false,
-    }
+    user.hash.as_deref()
+        .and_then(|hash| std::str::from_utf8(hash).ok())
+        .is_some_and(|encoded| argon2::verify_encoded(encoded, password.as_bytes()).unwrap_or(false))
 }
 
 pub fn has_role(user: &LoggedUser, role: UserRole) -> Result<bool, CustomError> {

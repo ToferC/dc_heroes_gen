@@ -50,10 +50,7 @@
 
         <hr>
         <button 
-            class="btn g-recaptcha btn-dark" 
-            data-sitekey="6LfAltkZAAAAAN7rJGBvRUPm36M1aiL7q2a8SznA" 
-            data-callback='onSubmit' 
-            data-action='submit'
+            class="btn btn-dark" 
             type=submit
             >{{ fluent(key="register", lang=lang )}}</button>
     </form>
@@ -62,13 +59,4 @@
 {% endblock content %}
 
 {% block scripts %}
-<script>
-
-    window.onSubmit = onSubmit;
-
-    function onSubmit(token) {
-     document.getElementById("registerForm").submit();
-   };
-
-</script>
 {% endblock scripts %}

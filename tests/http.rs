@@ -411,3 +411,70 @@ async fn play_tracks_damage_and_hero_points() {
     User::delete(alice.id).unwrap();
     User::delete(bob.id).unwrap();
 }
+
+#[actix_web::test]
+#[ignore]
+async fn account_flow_registers_verifies_signs_out_and_resets_password() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let email = format!("Flow{code}@Example.com");
+    let cookie = |res: &ServiceResponse<_>| res.response().cookies().next().map(|c| c.into_owned());
+    let form = |uri: &str, fields: &[(&str, &str)]| test::TestRequest::post().uri(uri).set_form(fields.to_vec());
+    let log_in = |password: &str| form("/en/log_in", &[("email", &email), ("password", password)]);
+
+    // Short passwords are refused by the server, not just the browser.
+    let res = send(&app, form("/en/register", &[("email", &email), ("user_name", &format!("Flow {code}")), ("password", "short")])).await;
+    assert_eq!(location(&res), "/en/registration_error");
+
+    // Register: signed in, unverified, email stored in lower case.
+    let res = send(&app, form("/en/register", &[("email", &email), ("user_name", &format!("Flow {code}")), ("password", PASSWORD)])).await;
+    assert_eq!(location(&res), "/en/email_verification");
+    let session = cookie(&res).expect("signed in");
+    let user = User::find_from_email(&email.to_lowercase()).unwrap();
+    assert!(!user.validated);
+
+    // Verify: a wrong code is refused with a message; the right one, in any case, validates.
+    let res = send(&app, form("/en/verify_code", &[("code", "WRONG")]).cookie(session.clone())).await;
+    assert_eq!(location(&res), "/en/email_verification?failed");
+    let page = send(&app, test::TestRequest::get().uri("/en/email_verification?failed").cookie(session.clone())).await;
+    assert!(String::from_utf8_lossy(&test::read_body(page).await).contains("alert-danger"), "the page says the code was wrong");
+    let good = EmailVerification::find_by_email(&user.email).unwrap().activation_code.to_lowercase();
+    let res = send(&app, form("/en/verify_code", &[("code", &good)]).cookie(session.clone())).await;
+    assert_eq!(location(&res), format!("/en/user/{}", user.slug));
+    assert!(User::find(user.id).unwrap().validated);
+
+    // Too many wrong codes withdraw the code.
+    EmailVerification::create(&InsertableVerification::new(&user.email)).unwrap();
+    for _ in 0..MAX_CODE_ATTEMPTS {
+        assert!(!EmailVerification::check(&user.email, "WRONG").unwrap());
+    }
+    assert!(EmailVerification::find_by_email(&user.email).is_err());
+
+    // Sign out, then sign in with the email in another case; a wrong password says so.
+    let res = send(&app, test::TestRequest::get().uri("/en/log_out").cookie(session)).await;
+    assert_eq!(location(&res), "/en");
+    assert_eq!(send(&app, test::TestRequest::get().uri("/en/log_out")).await.status(), StatusCode::FOUND, "signing out twice is harmless");
+    assert_eq!(location(&send(&app, log_in("WRONGPASSWORD1")).await), "/en/log_in?failed");
+    assert_eq!(location(&send(&app, log_in(PASSWORD)).await), format!("/en/user/{}", user.slug));
+
+    // Reset: unknown addresses look the same as known ones.
+    let sent = "/en/password_email_sent";
+    assert_eq!(location(&send(&app, form("/en/request_password_reset", &[("email", "nobody@example.com")])).await), sent);
+    assert_eq!(location(&send(&app, form("/en/request_password_reset", &[("email", &email)])).await), sent);
+    let token = PasswordResetToken::find_by_email(&user.email).unwrap().reset_token;
+    let reset = format!("/en/password_reset/{token}");
+
+    // Signed out, the link opens the form; a short password is refused; a good one signs in.
+    assert_eq!(send(&app, test::TestRequest::get().uri(&reset)).await.status(), StatusCode::OK);
+    assert_eq!(location(&send(&app, form(&reset, &[("password", "short")])).await), format!("{reset}?failed"));
+    let res = send(&app, form(&reset, &[("password", "ANEWPASSWORD99")])).await;
+    assert_eq!(location(&res), format!("/en/user/{}", user.slug));
+    assert!(cookie(&res).is_some(), "signed in after reset");
+    assert_eq!(location(&send(&app, log_in(PASSWORD)).await), "/en/log_in?failed", "old password no longer works");
+    assert_eq!(location(&send(&app, log_in("ANEWPASSWORD99")).await), format!("/en/user/{}", user.slug));
+
+    // The token works once.
+    assert_eq!(location(&send(&app, test::TestRequest::get().uri(&reset)).await), "/en/request_password_reset");
+
+    User::delete(user.id).unwrap();
+}

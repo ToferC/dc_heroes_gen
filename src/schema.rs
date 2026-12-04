@@ -50,6 +50,7 @@ diesel::table! {
         email_address -> Varchar,
         activation_code -> Varchar,
         expires_on -> Timestamp,
+        attempts -> Int4,
     }
 }
 
