@@ -1,0 +1,62 @@
+<div id="play" class="play">
+    <section class="card card-body mb-3" aria-labelledby="hp-heading">
+        <form class="d-flex flex-wrap align-items-center gap-2"
+              hx-post="/{{ lang }}/character/{{ character.slug }}/play" hx-target="#play" hx-swap="outerHTML">
+            <h2 id="hp-heading" class="h5 mb-0 me-2">{{ fluent(key="hero-points", lang=lang) }}</h2>
+            <output class="play-number" aria-live="polite">{{ hero_points }}</output>
+            <div class="btn-group" role="group" aria-label="{{ fluent(key="hero-points", lang=lang) }}">
+                {% for d in [-5, -1, 1, 5] %}
+                <button class="btn btn-outline-secondary" name="hero_delta" value="{{ d }}">{% if d > 0 %}+{% endif %}{{ d }}</button>
+                {% endfor %}
+            </div>
+            <div class="input-group input-group-sm ms-md-auto" style="max-width: 12rem">
+                <input class="form-control" type="number" min="0" max="100000" name="hero_points"
+                       aria-label="{{ fluent(key="set-hero-points", lang=lang) }}" placeholder="{{ hero_points }}">
+                <button class="btn btn-outline-primary">{{ fluent(key="set", lang=lang) }}</button>
+            </div>
+        </form>
+    </section>
+
+    {% for c in conditions %}
+    <section class="card card-body mb-3" aria-labelledby="track-{{ c.track }}">
+        <form hx-post="/{{ lang }}/character/{{ character.slug }}/play" hx-target="#play" hx-swap="outerHTML">
+            <input type="hidden" name="track" value="{{ c.track }}">
+            <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+                <h2 id="track-{{ c.track }}" class="h5 mb-0">{{ c.label }} <span class="text-body-secondary">{{ c.aps }}</span></h2>
+                <span>{{ fluent(key="current-condition", lang=lang) }}: <strong class="play-number-sm">{{ c.current }}</strong></span>
+                {% set status_key = "status-" ~ c.status | lower %}
+                {% if c.track == "Body" and (c.status == "Down" or c.status == "Critical") %}{% set status_key = status_key ~ "-body" %}{% endif %}
+                <span class="badge {% if c.status == "Unharmed" %}text-bg-success{% elif c.status == "Hurt" %}text-bg-warning{% else %}text-bg-danger{% endif %}">
+                    {{ fluent(key=status_key, lang=lang) }}</span>
+            </div>
+
+            <div class="damage-boxes" role="group" aria-label="{{ c.label }}: {{ fluent(key="damage-boxes", lang=lang) }}">
+                {% for n in range(start=1, end=c.boxes + 1) %}
+                <button class="damage-box{% if n <= c.damage %} filled{% endif %}{% if n > c.aps %} negative{% endif %}"
+                        name="toggle" value="{{ n }}" aria-pressed="{% if n <= c.damage %}true{% else %}false{% endif %}"
+                        aria-label="{{ n }} {{ fluent(key="damage", lang=lang) }}" title="{{ c.aps - n }}"></button>
+                {% endfor %}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="{{ c.label }}: {{ fluent(key="damage", lang=lang) }}">
+                    {% for d in [-5, -1, 1, 5] %}
+                    <button class="btn btn-outline-secondary" name="delta" value="{{ d }}"
+                            aria-label="{% if d > 0 %}{{ fluent(key="take-damage", lang=lang) }} {{ d }}{% else %}{{ fluent(key="heal", lang=lang) }} {{ 0 - d }}{% endif %}">{% if d > 0 %}+{% endif %}{{ d }}</button>
+                    {% endfor %}
+                </div>
+                <div class="input-group input-group-sm" style="max-width: 14rem">
+                    <input class="form-control" type="number" min="0" max="1000" name="raps"
+                           aria-label="{{ c.label }}: {{ fluent(key="raps-taken", lang=lang) }}" placeholder="{{ fluent(key="raps", lang=lang) }}">
+                    <button class="btn btn-outline-danger">{{ fluent(key="take-damage", lang=lang) }}</button>
+                </div>
+            </div>
+        </form>
+    </section>
+    {% endfor %}
+
+    <form hx-post="/{{ lang }}/character/{{ character.slug }}/play" hx-target="#play" hx-swap="outerHTML"
+          hx-confirm="{{ fluent(key="recover-confirm", lang=lang) }}">
+        <button class="btn btn-outline-success" name="action" value="recover">{{ fluent(key="recover-all", lang=lang) }}</button>
+    </form>
+</div>

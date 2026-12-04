@@ -291,3 +291,24 @@ bonuses = Bonuses
 limitations = Limitations
 fc-change = Factor Cost change
 applies-to = Applies to
+
+## Play
+play = Play
+play-help = Click a box to mark damage up to it (click the last marked box to clear it). Dashed boxes are below 0. Changes are saved as you go.
+current-condition = Current Condition
+damage = damage
+damage-boxes = damage boxes
+take-damage = Take damage
+heal = Heal
+raps = RAPs
+raps-taken = RAPs of damage taken
+recover-all = Recover all damage
+recover-confirm = Clear all damage on BODY, MIND and SPIRIT?
+set = Set
+set-hero-points = Set Hero Points
+status-unharmed = Unharmed
+status-hurt = Hurt
+status-down = Incapacitated
+status-down-body = Unconscious
+status-critical = Critical
+status-critical-body = Dead

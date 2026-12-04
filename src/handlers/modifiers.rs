@@ -24,30 +24,34 @@ fn find(name: &str) -> Option<(&'static TraitDef, bool)> {
 
 /// The catalog's bonus or limitation of that name, with no level or value yet.
 pub(super) fn new_pick(name: &str) -> Result<Pick, CustomError> {
-    let (def, _) = find(name).ok_or_else(|| bad_request(format!("Not a bonus or limitation: {}", name.trim())))?;
-    Ok(Pick { name: def.name.to_owned(), level: None, value: None })
+    to_pick(name, None, None)
+}
+
+/// A bonus or limitation from the catalog, with an optional level and, for miscellaneous ones,
+/// a size (stored positive for a bonus, negative for a limitation).
+pub(crate) fn to_pick(name: &str, level: Option<String>, size: Option<i32>) -> Result<Pick, CustomError> {
+    let (def, bonus) = find(name).ok_or_else(|| bad_request(format!("Not a bonus or limitation: {}", name.trim())))?;
+    if let Some(size) = size {
+        if size.abs() > MAX_MISC_FC {
+            return Err(bad_request(format!("{}: at most {MAX_MISC_FC}", def.name)));
+        }
+    }
+    Ok(Pick {
+        name: def.name.to_owned(),
+        level: level.filter(|l| !l.is_empty()),
+        value: size.map(|s| if bonus { s.abs() } else { -s.abs() }),
+    })
 }
 
 /// Modifier rows from parallel form arrays.
 pub(super) fn parse_rows(names: &[String], levels: &[String], values: &[String]) -> Result<Vec<Pick>, CustomError> {
     names.iter().enumerate()
         .map(|(i, name)| {
-            let (def, bonus) = find(name).ok_or_else(|| bad_request(format!("Not a bonus or limitation: {name}")))?;
-            let value = match values.get(i).map(|v| v.trim()).unwrap_or_default() {
+            let size = match values.get(i).map(|v| v.trim()).unwrap_or_default() {
                 "" => None,
-                text => {
-                    let size: i32 = text.parse().map_err(|_| bad_request(format!("{}: enter a whole number", def.name)))?;
-                    if size.abs() > MAX_MISC_FC {
-                        return Err(bad_request(format!("{}: at most {MAX_MISC_FC}", def.name)));
-                    }
-                    Some(if bonus { size.abs() } else { -size.abs() })
-                }
+                text => Some(text.parse().map_err(|_| bad_request(format!("{}: enter a whole number", name.trim())))?),
             };
-            Ok(Pick {
-                name: def.name.to_owned(),
-                level: levels.get(i).filter(|l| !l.is_empty()).cloned(),
-                value,
-            })
+            to_pick(name, levels.get(i).cloned(), size)
         })
         .collect()
 }

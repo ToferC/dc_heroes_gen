@@ -19,6 +19,10 @@ into a classic stat block you can read on any screen or paste into a forum post.
 - **Classic stat block** — modelled on published write-ups, with a portrait, real-world
   meanings of AP values (e.g. *Flight 10: 1.5 km per phase, 1,500 km in an hour*), and a
   **Copy stat block** button for plain text.
+- **Play mode** — track damage on BODY, MIND and SPIRIT with clickable boxes (down to minus
+  the Attribute, with Unconscious/Dead and similar status), and spend or gain Hero Points.
+- **GraphQL API** — the catalog, characters, stat blocks, cost quotes, and every builder and
+  play action, with the same validation and permissions as the web app.
 - **Sharing** — anyone can browse and search public characters; only a character's creator
   can edit it; signed-in users can clone a public character into their own private copy.
 - **Search** by name, alter ego, or any power, skill, advantage or drawback.
@@ -89,6 +93,32 @@ someone else's address.
   front of port 8080.
 - Docker Hub rate-limits anonymous image pulls; log in or use a registry mirror in CI.
 
+## GraphQL API
+
+`POST /graphql` with a JSON body runs queries and mutations; `GET /graphql` opens GraphiQL to
+explore the schema. Requests use the same session cookie as the web app: reads follow the
+web rules (public characters for everyone, private ones for their creator), and mutations
+need a signed-in creator. Non-JSON POSTs are refused.
+
+```graphql
+query {
+  character(slug: "shadow_lass") {
+    statBlock { initiative heroPoints powers text }
+    conditions { track current status }
+  }
+  quote(build: { budget: 450, abilities: [{ kind: "Power", name: "Flight", aps: 10 }] }) {
+    spent remaining warnings
+  }
+}
+
+mutation {
+  takeDamage(slug: "shadow_lass", track: BODY, delta: 3) { conditions { track current } }
+  adjustHeroPoints(slug: "shadow_lass", delta: -5) { heroPoints }
+}
+```
+
+Errors carry an `extensions.code`: `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND` or `BAD_REQUEST`.
+
 ## Tests
 
 ```sh
@@ -136,12 +166,15 @@ Where the rulebook is ambiguous or inconsistent, the app follows these choices:
 - **Miscellaneous bonuses and limitations** — you enter their size (up to 10); limitations
   subtract it from the Factor Cost, bonuses add it. Skills take no bonuses or limitations.
 - **Hero Points for play** — if not set, the stat block shows Hero Points left after design.
+- **Current Condition** — each of BODY, MIND and SPIRIT starts at its APs and drops with damage;
+  at 0 or below the character is down (Unconscious for BODY), and at minus the APs or below it is
+  critical (Dead for BODY).
 - **Metric units** — rounded per AP rather than converted exactly (5 APs = 100 m, 10 APs = 1.5 km).
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). Still to come: a GraphQL API, archetypes, and French text for
-rule descriptions.
+See [docs/PLAN.md](docs/PLAN.md). Still to come: archetypes and French text for rule
+descriptions.
 
 ## Licence
 

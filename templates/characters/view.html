@@ -70,6 +70,7 @@
         <button type="button" class="btn btn-sm btn-outline-secondary" id="copy-stat-block"
                 data-copied="{{ fluent(key="copied", lang=lang) }}">{{ fluent(key="copy-stat-block", lang=lang) }}</button>
         {% if can_edit %}
+        <a class="btn btn-sm btn-success" href="/{{ lang }}/character/{{ character.slug }}/play">{{ fluent(key="play", lang=lang) }}</a>
         <a class="btn btn-sm btn-primary" href="/{{ lang }}/character/{{ character.slug }}/edit">{{ fluent(key="edit", lang=lang) }}</a>
         {% endif %}
         {% if signed_in %}

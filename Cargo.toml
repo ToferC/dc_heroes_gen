@@ -44,6 +44,10 @@ Inflector = "0.11.4"
 fluent-templates = { version = "*", features = ["tera"] }
 deepl-api = { git = "https://github.com/ToferC/deepl-api-rs.git", branch="master" }
 
+# GraphQL API
+async-graphql = { version = "7", features = ["uuid"] }
+async-graphql-actix-web = "7"
+
 # sign in with Google (OpenID Connect)
 openidconnect = "4.1"
 

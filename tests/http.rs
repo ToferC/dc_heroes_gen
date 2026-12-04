@@ -70,6 +70,7 @@ macro_rules! app {
         test::init_service(
             App::new()
                 .app_data(web::Data::new(AppData { tmpl: templates(), mail_client: SGClient::new("test".to_owned()), google: None }))
+                .app_data(web::Data::new(dc_heroes_gen::graphql::schema()))
                 .configure(configure_services)
                 .wrap(IdentityMiddleware::default())
                 .wrap(session_middleware(Key::generate(), false)),
@@ -273,6 +274,132 @@ async fn power_bonuses_and_limitations_change_cost() {
     assert_eq!(send(&app, post("aps=5&mod_name=Miscellaneous+Bonus&mod_level=&mod_value=50", &alice_cookie)).await.status(), StatusCode::BAD_REQUEST);
     assert_eq!(location(&send(&app, post("aps=5&action=add_modifier&new_modifier=Usable+On+Others", &bob_cookie)).await), "/en/not_authorized");
     assert_eq!(Trait::get_by_id(blast.id).unwrap().data.modifiers.0.len(), 1);
+
+    User::delete(alice.id).unwrap();
+    User::delete(bob.id).unwrap();
+}
+
+#[actix_web::test]
+#[ignore]
+async fn graphql_api_follows_the_same_rules() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let (alice, bob) = (new_user(&code, "apiuser"), new_user(&code, "apiother"));
+    let (alice_cookie, bob_cookie) = (log_in(&app, &alice).await, log_in(&app, &bob).await);
+    let gql = |query: String, variables: serde_json::Value, cookie: Option<&Cookie<'static>>| {
+        let req = test::TestRequest::post().uri("/graphql")
+            .set_json(serde_json::json!({ "query": query, "variables": variables }));
+        match cookie {
+            Some(c) => req.cookie(c.clone()),
+            None => req,
+        }
+    };
+    let json = |res: ServiceResponse<_>| async { serde_json::from_slice::<serde_json::Value>(&test::read_body(res).await).unwrap() };
+    let fields = "slug public heroPoints traits { id name apsUsed heroPoints modifiers { name value } } \
+                  statBlock { initiative powers text } conditions { track current status } cost { spent }";
+
+    // Alice builds a character through the API.
+    let name = format!("Api Hero {code}");
+    let created = json(send(&app, gql(format!("mutation($n: String!) {{ createCharacter(name: $n) {{ {fields} }} }}"), serde_json::json!({ "n": name }), Some(&alice_cookie))).await).await;
+    let slug = created["data"]["createCharacter"]["slug"].as_str().unwrap().to_owned();
+    let vars = serde_json::json!({ "s": slug });
+    let r = json(send(&app, gql(format!(r#"mutation($s: String!) {{ updateCharacter(slug: $s, input: {{attributes: {{dex: 7, int: 5, infl: 5, body: 5}}}}) {{ slug }}
+        addTrait(slug: $s, kind: POWER, name: "energy blast") {{ {fields} }} }}"#), vars.clone(), Some(&alice_cookie))).await).await;
+    assert!(r["errors"].is_null(), "{r}");
+    let blast = &r["data"]["addTrait"]["traits"][0];
+    assert_eq!((blast["name"].as_str(), blast["heroPoints"].as_i64()), (Some("Energy Blast"), Some(17))); // 1 AP at FC 3 (2) + 15
+    let r = json(send(&app, gql(format!(r#"mutation($id: UUID!) {{ updateTrait(id: $id, input: {{aps: 5, modifiers: [{{name: "No Range"}}, {{name: "Miscellaneous Limitation", size: 1}}]}}) {{ {fields} }} }}"#),
+        serde_json::json!({ "id": blast["id"] }), Some(&alice_cookie))).await).await;
+    let t = &r["data"]["updateTrait"]["traits"][0];
+    assert_eq!(t["heroPoints"].as_i64(), Some(20), "{r}");
+    assert_eq!(t["modifiers"][1]["value"].as_i64(), Some(-1));
+    assert_eq!(r["data"]["updateTrait"]["statBlock"]["initiative"].as_i64(), Some(17));
+    assert_eq!(r["data"]["updateTrait"]["statBlock"]["powers"][0].as_str(),
+        Some("Energy Blast: 5 (Limitations: No Range, Miscellaneous Limitation (1))"));
+
+    // Play: damage and Hero Points.
+    let r = json(send(&app, gql(format!(r#"mutation($s: String!) {{ takeDamage(slug: $s, track: BODY, delta: 7) {{ slug }} setHeroPoints(slug: $s, heroPoints: 30) {{ slug }}
+        adjustHeroPoints(slug: $s, delta: -5) {{ {fields} }} }}"#), vars.clone(), Some(&alice_cookie))).await).await;
+    let c = &r["data"]["adjustHeroPoints"];
+    assert_eq!(c["heroPoints"].as_i64(), Some(25), "{r}");
+    assert_eq!((c["conditions"][0]["current"].as_i64(), c["conditions"][0]["status"].as_str()), (Some(-2), Some("Down")));
+    let r = json(send(&app, gql("mutation($s: String!) { recover(slug: $s) { conditions { current } } }".into(), vars.clone(), Some(&alice_cookie))).await).await;
+    assert_eq!(r["data"]["recover"]["conditions"][0]["current"].as_i64(), Some(5));
+
+    // Others: a private character reads as not found; Bob cannot change it; anonymous cannot mutate.
+    let code_of = |r: &serde_json::Value| r["errors"][0]["extensions"]["code"].as_str().map(str::to_owned);
+    let r = json(send(&app, gql("query($s: String!) { character(slug: $s) { name } }".into(), vars.clone(), None)).await).await;
+    assert_eq!(code_of(&r).as_deref(), Some("NOT_FOUND"));
+    let r = json(send(&app, gql("mutation($s: String!) { takeDamage(slug: $s, track: MIND, delta: 3) { slug } }".into(), vars.clone(), Some(&bob_cookie))).await).await;
+    assert_eq!(code_of(&r).as_deref(), Some("FORBIDDEN"));
+    let r = json(send(&app, gql("mutation($s: String!) { deleteCharacter(slug: $s) }".into(), vars.clone(), None)).await).await;
+    assert_eq!(code_of(&r).as_deref(), Some("UNAUTHENTICATED"));
+    // Once public, anyone can read it, and Bob can clone it.
+    send(&app, gql("mutation($s: String!) { updateCharacter(slug: $s, input: {public: true}) { slug } }".into(), vars.clone(), Some(&alice_cookie))).await;
+    let r = json(send(&app, gql("query($s: String!) { character(slug: $s) { statBlock { text } } }".into(), vars.clone(), None)).await).await;
+    assert!(r["data"]["character"]["statBlock"]["text"].as_str().unwrap().contains("Initiative: 17"), "{r}");
+    let r = json(send(&app, gql("mutation($s: String!) { cloneCharacter(slug: $s) { slug public } }".into(), vars.clone(), Some(&bob_cookie))).await).await;
+    assert_eq!(r["data"]["cloneCharacter"]["public"], false);
+    // Validation applies, and unknown catalog names are refused.
+    let r = json(send(&app, gql("mutation($s: String!) { updateCharacter(slug: $s, input: {wealth: 1000}) { slug } }".into(), vars.clone(), Some(&alice_cookie))).await).await;
+    assert_eq!(code_of(&r).as_deref(), Some("BAD_REQUEST"));
+    let r = json(send(&app, gql(r#"mutation($s: String!) { addTrait(slug: $s, kind: POWER, name: "Kryptonite") { slug } }"#.into(), vars.clone(), Some(&alice_cookie))).await).await;
+    assert_eq!(code_of(&r).as_deref(), Some("BAD_REQUEST"));
+
+    // Only JSON POSTs execute; GET serves GraphiQL.
+    let res = send(&app, test::TestRequest::post().uri("/graphql")
+        .insert_header(("content-type", "text/plain"))
+        .set_payload(r#"{"query":"{ viewer }"}"#)
+        .cookie(alice_cookie.clone())).await;
+    assert_eq!(res.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    let res = send(&app, test::TestRequest::get().uri("/graphql")).await;
+    assert!(String::from_utf8_lossy(&test::read_body(res).await).contains("graphiql"));
+
+    User::delete(alice.id).unwrap();
+    User::delete(bob.id).unwrap();
+}
+
+#[actix_web::test]
+#[ignore]
+async fn play_tracks_damage_and_hero_points() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let (alice, bob) = (new_user(&code, "player"), new_user(&code, "watcher"));
+    let (alice_cookie, bob_cookie) = (log_in(&app, &alice).await, log_in(&app, &bob).await);
+    let mut data = CharacterData { hero_points: Some(40), ..CharacterData::new(&format!("Player {code}")) };
+    data.attributes.body = 5;
+    let hero = Character::create(alice.id, &data).unwrap();
+    let play = |form: &str, cookie: &Cookie<'static>| test::TestRequest::post()
+        .uri(&format!("/en/character/{}/play", hero.slug))
+        .insert_header(("content-type", "application/x-www-form-urlencoded"))
+        .set_payload(form.to_owned())
+        .cookie(cookie.clone());
+    let state = || {
+        let c = Character::get_by_id(hero.id).unwrap();
+        (c.damage.body_damage, c.damage.mind_damage, c.data.hero_points)
+    };
+
+    assert_eq!(send(&app, test::TestRequest::get().uri(&format!("/en/character/{}/play", hero.slug)).cookie(alice_cookie.clone())).await.status(), StatusCode::OK);
+    send(&app, play("track=Body&toggle=3", &alice_cookie)).await;
+    assert_eq!(state().0, 3);
+    send(&app, play("track=Body&toggle=3", &alice_cookie)).await;
+    assert_eq!(state().0, 2, "clicking the last marked box clears it");
+    send(&app, play("track=Body&delta=5", &alice_cookie)).await;
+    send(&app, play("track=Mind&raps=4", &alice_cookie)).await;
+    send(&app, play("track=Mind&delta=-9", &alice_cookie)).await;
+    assert_eq!((state().0, state().1), (7, 0), "healing stops at 0");
+    let html = String::from_utf8(test::read_body(send(&app, play("hero_delta=-5", &alice_cookie)).await).await.to_vec()).unwrap();
+    assert_eq!(state().2, Some(35));
+    assert!(html.contains("Unconscious") && html.contains(">35<"), "BODY 5 with 7 damage is down");
+    send(&app, play("hero_points=50", &alice_cookie)).await;
+    send(&app, play("action=recover", &alice_cookie)).await;
+    assert_eq!(state(), (0, 0, Some(50)));
+    assert_eq!(send(&app, play("raps=lots&track=Body", &alice_cookie)).await.status(), StatusCode::BAD_REQUEST);
+
+    // Only the creator plays the character.
+    assert_eq!(location(&send(&app, play("track=Body&delta=5", &bob_cookie)).await), "/en/not_authorized");
+    assert_eq!(location(&send(&app, test::TestRequest::get().uri(&format!("/en/character/{}/play", hero.slug)).cookie(bob_cookie.clone())).await), "/en/not_authorized");
+    assert_eq!(state().0, 0);
 
     User::delete(alice.id).unwrap();
     User::delete(bob.id).unwrap();

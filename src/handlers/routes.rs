@@ -4,8 +4,10 @@ use crate::handlers::*;
 
 pub fn configure_services(config: &mut web::ServiceConfig) {
     config
-        // Before "/{lang}", which would otherwise match "/health".
+        // Before "/{lang}", which would otherwise match these.
         .service(health)
+        .service(crate::graphql::graphql)
+        .service(crate::graphql::graphiql)
         // base
         .service(index)
         .service(about)
@@ -53,6 +55,8 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(edit_character)
         .service(view_character)
         .service(clone_character)
+        .service(play_character)
+        .service(update_play)
         .service(update_character)
         .service(delete_character)
         .service(add_trait)

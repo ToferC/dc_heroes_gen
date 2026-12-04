@@ -4,6 +4,7 @@ pub mod database;
 pub mod errors;
 pub mod rules;
 pub mod auth;
+pub mod graphql;
 pub mod schema;
 
 use models::UserRole;

@@ -38,6 +38,9 @@ diesel::table! {
         public -> Bool,
         created_at -> Timestamp,
         updated_at -> Timestamp,
+        body_damage -> Int4,
+        mind_damage -> Int4,
+        spirit_damage -> Int4,
     }
 }
 
