@@ -149,7 +149,7 @@ async fn signs_in_with_google_and_links_accounts_safely() {
     };
     let app = test::init_service(
         App::new()
-            .app_data(web::Data::new(AppData { tmpl: templates(), mailer: Mailer::new("test".to_owned(), "app@example.com".to_owned(), "http://localhost:8080"), google: Some(google) }))
+            .app_data(web::Data::new(AppData { tmpl: templates(), mailer: None, google: Some(google) }))
             .configure(configure_services)
             .wrap(IdentityMiddleware::default())
             .wrap(session_middleware(Key::generate(), false)),

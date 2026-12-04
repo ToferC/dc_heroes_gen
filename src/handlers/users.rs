@@ -92,8 +92,7 @@ pub async fn user_page_handler(
         match user_select {
             Ok(user) => {
                 ctx.insert("user", &user);
-        
-                // Add Additional User Data Here
+                ctx.insert("email_sign_in", &data.mailer.is_some());
             
                 let rendered = data.tmpl.render("users/user_page.html", &ctx).unwrap();
                 HttpResponse::Ok().body(rendered)
@@ -144,7 +143,8 @@ pub async fn edit_user_post(
     let (lang, slug) = path.into_inner();
     let user = editable(&current.0, &slug)?;
     let own = user.id == current.0.id;
-    let email_changed = normalize_email(&form.email) != user.email;
+    // A new address is verified by email, when the app can send it.
+    let verify = normalize_email(&form.email) != user.email && data.mailer.is_some();
     let user = match User::update_profile(user, &form.user_name, &form.email) {
         Ok(user) => user,
         // Invalid, or the name or email is taken.
@@ -156,10 +156,10 @@ pub async fn edit_user_post(
     if own {
         Identity::login(&req.extensions(), user.slug.clone()).map_err(|err| CustomError::new(500, err.to_string()))?;
     }
-    if email_changed {
+    if verify {
         send_verification(&data, &req, &lang, &user).await?;
     }
-    Ok(redirect(match own && email_changed {
+    Ok(redirect(match own && verify {
         true => format!("/{lang}/email_verification"),
         false => format!("/{lang}/user/{}", user.slug),
     }))

@@ -1,5 +1,7 @@
 //! Email through SendGrid. SendGrid only accepts mail from a sender verified in the account
 //! (Settings → Sender Authentication), so the sender comes from `EMAIL_FROM`.
+//!
+//! Email is optional: without it, accounts are made with Google sign-in only.
 
 use sendgrid::{Destination, Mail, SGClient};
 
@@ -19,12 +21,16 @@ impl Mailer {
         Mailer { client: SGClient::new(api_key), from, app_url: app_url.trim_end_matches('/').to_owned() }
     }
 
-    /// `SENDGRID_API_KEY` and `EMAIL_FROM` (required), and `APP_URL` (default
-    /// `http://localhost:8080`).
-    pub fn from_env() -> Self {
-        let var = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} must be set to send email"));
-        let app_url = std::env::var("APP_URL").unwrap_or_else(|_| "http://localhost:8080".to_owned());
-        Mailer::new(var("SENDGRID_API_KEY"), var("EMAIL_FROM"), &app_url)
+    /// From `SENDGRID_API_KEY`, `EMAIL_FROM` and `APP_URL` (default `http://localhost:8080`).
+    /// `None`, turning off email sign-in, unless the first two are set.
+    pub fn from_env() -> Option<Self> {
+        let var = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
+        let (Some(api_key), Some(from)) = (var("SENDGRID_API_KEY"), var("EMAIL_FROM")) else {
+            println!("Email sign-in is off: SENDGRID_API_KEY and EMAIL_FROM are not both set");
+            return None;
+        };
+        let app_url = var("APP_URL").unwrap_or_else(|| "http://localhost:8080".to_owned());
+        Some(Mailer::new(api_key, from, &app_url))
     }
 
     pub async fn send(&self, to: &str, subject: &str, html: &str) -> Result<(), CustomError> {

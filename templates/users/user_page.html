@@ -29,7 +29,7 @@
                     {% else %}
                     <a class="btn btn-dark" href="/{{ lang }}/edit_user/{{ user.slug }}">{{ fluent(key="change-username-email", lang=lang )}}</a>
                     {% endif %}
-                    <a class="btn btn-dark" href="/{{ lang }}/request_password_reset">{{ fluent(key="reset-password", lang=lang )}}</a>
+                    {% if email_sign_in %}<a class="btn btn-dark" href="/{{ lang }}/request_password_reset">{{ fluent(key="reset-password", lang=lang )}}</a>{% endif %}
                     <a class="btn btn-danger" href="/{{ lang }}/delete_user/{{ user.slug }}">{{ fluent(key="delete-user", lang=lang )}}</a>
                 </p>
 
@@ -39,8 +39,7 @@
         <h2><a href="/{{ lang }}/characters">{{ fluent(key="my-characters", lang=lang) }}</a></h2>
 
         <br>
-        {% if user.validated %}
-        {% else %}
+        {% if email_sign_in and not user.validated %}
             <p><strong>{{ fluent(key="must-verify", lang=lang )}}</strong></p>
             <a class="btn btn-info" href="/{{ lang }}/resend_email_verification">{{ fluent(key="send-email-verification", lang=lang )}}</a>
         {% endif %}

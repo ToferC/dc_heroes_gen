@@ -61,14 +61,18 @@ fn details(name: &str, strength: &str) -> Vec<(&'static str, String)> {
     form
 }
 
-/// The real app, with a fresh session key, against the test database.
+/// The real app, with a fresh session key, against the test database; with email unless
+/// given `None`.
 macro_rules! app {
-    () => {{
+    () => {
+        app!(Some(Mailer::new("test".to_owned(), "app@example.com".to_owned(), "http://localhost:8080")))
+    };
+    ($mailer:expr) => {{
         dotenv::dotenv().ok();
         database::init();
         test::init_service(
             App::new()
-                .app_data(web::Data::new(AppData { tmpl: templates(), mailer: Mailer::new("test".to_owned(), "app@example.com".to_owned(), "http://localhost:8080"), google: None }))
+                .app_data(web::Data::new(AppData { tmpl: templates(), mailer: $mailer, google: None }))
                 .app_data(web::Data::new(dc_heroes_gen::graphql::schema()))
                 .configure(configure_services)
                 .wrap(IdentityMiddleware::default())
@@ -591,4 +595,32 @@ async fn home_grid_loads_heroes_a_page_at_a_time_with_their_figures() {
         page += 1;
     }
     assert!(names.iter().all(|n| seen.contains(n)), "every hero appears");
+}
+
+#[actix_web::test]
+#[ignore]
+async fn without_email_there_is_no_email_sign_in() {
+    let app = app!(None);
+    let code = generate_unique_code(8, false).to_lowercase();
+    let dave = new_user(&code, "dave");
+
+    let page = send(&app, test::TestRequest::get().uri("/en/log_in")).await;
+    assert_eq!(page.status(), StatusCode::OK, "the log in page stays, for Google sign-in");
+    let page = String::from_utf8(test::read_body(page).await.to_vec()).unwrap();
+    assert!(!page.contains("name=\"password\"") && !page.contains("/en/register"));
+
+    let off = [
+        test::TestRequest::post().uri("/en/log_in").set_form([("email", dave.email.as_str()), ("password", PASSWORD)]),
+        test::TestRequest::get().uri("/en/register"),
+        test::TestRequest::post().uri("/en/register").set_form([("user_name", "bot"), ("email", "bot@example.com"), ("password", PASSWORD)]),
+        test::TestRequest::get().uri("/en/request_password_reset"),
+        test::TestRequest::post().uri("/en/request_password_reset").set_form([("email", dave.email.as_str())]),
+    ];
+    for req in off {
+        let res = send(&app, req).await;
+        assert!(res.response().cookies().next().is_none(), "no session");
+        assert_ne!(res.status(), StatusCode::OK);
+        assert_ne!(location(&res), format!("/en/user/{}", dave.slug), "not signed in");
+    }
+    assert!(User::find_from_email("bot@example.com").is_err(), "no account made");
 }

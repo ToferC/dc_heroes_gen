@@ -32,7 +32,7 @@ into a classic stat block you can read on any screen or paste into a forum post.
 - **Sharing** — anyone can browse and search public characters; only a character's creator
   can edit it; signed-in users can clone a public character into their own private copy.
 - **Search** by name, alter ego, or any power, skill, advantage or drawback.
-- **Accounts** with email verification and password reset, plus optional **Sign in with Google**.
+- **Accounts** through **Sign in with Google**, and optionally email registration with verification and password reset.
 - **English and French**, **light and dark** themes, **metric or imperial** units.
 
 ## Quick start (Docker)
@@ -69,10 +69,10 @@ Set in `.env` (or the environment). The app refuses to start without the require
 |---|---|---|
 | `COOKIE_SECRET_KEY` | yes | Signs and encrypts the session cookie; 64+ characters (`openssl rand -hex 32`) |
 | `DATABASE_URL` | yes* | Postgres connection URL (*Docker Compose builds it from `POSTGRES_*`) |
-| `SENDGRID_API_KEY` | yes | Sends verification and password-reset emails |
-| `EMAIL_FROM` | yes | Sender address for those emails; it must be a verified Single Sender or on an authenticated domain in SendGrid (Settings → Sender Authentication), or SendGrid rejects the email |
+| `SENDGRID_API_KEY` | no | Sends verification and password-reset emails. With `EMAIL_FROM`, turns on email registration, sign-in and password reset; without them those pages do not exist and accounts come from Google sign-in alone |
+| `EMAIL_FROM` | with `SENDGRID_API_KEY` | Sender address for those emails; it must be a verified Single Sender or on an authenticated domain in SendGrid (Settings → Sender Authentication), or SendGrid rejects the email |
 | `APP_URL` | no | Public address used in email links, e.g. `https://your-app.herokuapp.com`; default `http://localhost:8080` |
-| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | Admin account created on first start (password 12+ characters) |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | Admin account created on first start (password 12+ characters). Without email, the admin signs in with the Google account for `ADMIN_EMAIL` |
 | `ENVIRONMENT` | no | `production` marks the session cookie Secure (HTTPS only) and redirects requests a proxy marks as HTTP (`X-Forwarded-Proto: http`, as on Heroku) to HTTPS. Anything else also creates a demo user whose password is in the source code, so never deploy publicly without `production` |
 | `HOST`, `PORT` | no | Listening address; default `127.0.0.1:8080`, or all interfaces (`0.0.0.0`) when the platform sets `PORT`, as Heroku does |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Docker only | Database credentials for Docker Compose; use a URL-safe password |
