@@ -42,13 +42,15 @@ async fn main() -> std::io::Result<()> {
 
     let mailer = dc_heroes_gen::models::Mailer::from_env();
 
+    let google = handlers::GoogleConfig::from_env();
+
     println!("Serving {} on {}:{}", APP_NAME, &host, &port);
 
     HttpServer::new(move || {
         let data = web::Data::new(AppData {
             tmpl: templates(),
             mailer: mailer.clone(),
-            google: handlers::GoogleConfig::from_env(),
+            google: google.clone(),
         });
 
         let generated = generate();
