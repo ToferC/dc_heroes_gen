@@ -14,6 +14,7 @@
         <br>
         <h1>{{ fluent(key="delete-user", lang=lang )}} {{ user.user_name }}</h1>
         <p>{{ fluent(key="delete-user-explain", lang=lang )}}</p>
+        {% if failed %}<div class="alert alert-danger" role="alert">{{ fluent(key="delete-failed", lang=lang) }}</div>{% endif %}
 
             <p>{{ user.user_name }}</p>
 
@@ -36,7 +37,7 @@
                     type=submit
                     >{{ fluent(key="delete-button", lang=lang )}}</button>
 
-                <button class="btn btn-dark" href="/{{ lang }}/user_index">{{ fluent(key="return-button", lang=lang )}}</button>
+                <a class="btn btn-dark" href="/{{ lang }}/user/{{ user.slug }}">{{ fluent(key="return-button", lang=lang )}}</a>
             
             </form>
 

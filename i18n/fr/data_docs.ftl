@@ -118,7 +118,7 @@ update-button = Update
 
 ## Delete User
 delete-user = Delete user
-delete-user-explain = Continue here to delete your user profile.
+delete-user-explain = Cette action supprime définitivement le compte et tous ses personnages.
 delete-user-colon = Delete User:
 delete-user-placeholder = User to delete...
 delete-user-helper = Enter the user name of the user you would like to delete. This action is permanent.
@@ -316,3 +316,4 @@ login-failed = Ce courriel et ce mot de passe ne correspondent à aucun compte.
 code-failed = Ce code est erroné ou a expiré. Vérifiez-le ou demandez un autre code.
 password-too-short = Le mot de passe doit comporter au moins 12 caractères.
 profile-failed = Ce nom d'utilisateur ou ce courriel est invalide ou déjà utilisé.
+delete-failed = Ce n'est pas le nom d'utilisateur. Saisissez-le exactement pour supprimer le compte.

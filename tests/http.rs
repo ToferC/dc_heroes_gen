@@ -520,3 +520,38 @@ async fn owners_and_admins_edit_profiles() {
         User::delete(user).unwrap();
     }
 }
+
+#[actix_web::test]
+#[ignore]
+async fn users_delete_their_own_account_and_admins_any() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let (alice, bob, carol) = (new_user(&code, "leaver"), new_user(&code, "bystander"), new_user(&code, "removed"));
+    let admin = User::create(UserData {
+        user_name: format!("chief{code}"), email: format!("chief{code}@example.com"), password: PASSWORD.to_owned(), validated: true, role: UserRole::Admin,
+    }).unwrap();
+    let (alice_cookie, bob_cookie, admin_cookie) = (log_in(&app, &alice).await, log_in(&app, &bob).await, log_in(&app, &admin).await);
+    let page = |user: &User, cookie: &Cookie<'static>| test::TestRequest::get().uri(&format!("/en/delete_user/{}", user.slug)).cookie(cookie.clone());
+    let delete = |user: &User, typed: &str, cookie: &Cookie<'static>| test::TestRequest::post()
+        .uri(&format!("/en/delete_user/{}", user.slug)).set_form([("verify", typed)]).cookie(cookie.clone());
+    let exists = |user: &User| User::find(user.id).is_ok();
+
+    // Others can't delete someone's account.
+    assert_eq!(location(&send(&app, page(&alice, &bob_cookie)).await), "/en/not_authorized");
+    assert_eq!(location(&send(&app, delete(&alice, &alice.user_name, &bob_cookie)).await), "/en/not_authorized");
+
+    // The wrong name is refused with a message; the right one deletes and signs out.
+    assert_eq!(send(&app, page(&alice, &alice_cookie)).await.status(), StatusCode::OK);
+    assert_eq!(location(&send(&app, delete(&alice, "nope", &alice_cookie)).await), format!("/en/delete_user/{}?failed", alice.slug));
+    assert!(exists(&alice));
+    assert_eq!(location(&send(&app, delete(&alice, &alice.user_name, &alice_cookie)).await), "/en");
+    assert!(!exists(&alice));
+
+    // An admin deletes someone else.
+    assert_eq!(location(&send(&app, delete(&carol, &carol.user_name, &admin_cookie)).await), "/en/user_index");
+    assert!(!exists(&carol) && exists(&bob));
+
+    for user in [bob.id, admin.id] {
+        User::delete(user).unwrap();
+    }
+}

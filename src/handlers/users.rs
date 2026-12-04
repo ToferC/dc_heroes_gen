@@ -291,102 +291,37 @@ pub async fn admin_edit_user_post(
 pub async fn delete_user_handler(
     path: web::Path<(String, String)>,
     data: web::Data<AppData>,
-    
     req: HttpRequest,
     id: Option<Identity>,
-) -> impl Responder {
-
+    current: CurrentUser,
+) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-
-    if let Some(id) = id {
-
-        let (mut ctx, session_user, role, _lang) = generate_basic_context(Some(id), &lang, req.uri().path());
-        
-        if role != UserRole::Admin || &session_user == &slug {
-            println!("User not admin");
-            HttpResponse::Found().append_header(("Location", "/")).finish()
-        } else {
-    
-            let user = User::get_from_slug(&slug);
-            
-            match user {
-                Ok(u) => {
-    
-                    ctx.insert("user", &u);
-    
-                    // Handle User Delete for Objects created by user
-                
-                    let rendered = data.tmpl.render("users/delete_user.html", &ctx).unwrap();
-                    return HttpResponse::Ok().body(rendered)
-                },
-                Err(err) => {
-                    // no user returned for ID
-                    println!("{}", err);
-                    return err.error_response()
-                },
-            }
-        }
-    } else {
-        // Redirect to Login
-        return HttpResponse::Found().append_header(("Location", format!("/{}/log_in", &lang))).finish()
-    }
+    let user = editable(&current.0, &slug)?;
+    let (mut ctx, ..) = generate_basic_context(id, &lang, req.uri().path());
+    ctx.insert("user", &user);
+    ctx.insert("failed", &(req.query_string() == "failed"));
+    render(&data, "users/delete_user.html", &ctx)
 }
 
+/// Deletes the account, with its characters, once its user name is typed to confirm.
+/// Users delete their own account and are signed out; admins delete others'.
 #[post("/{lang}/delete_user/{slug}")]
 pub async fn delete_user(
     path: web::Path<(String, String)>,
-    _data: web::Data<AppData>,
-    _req: HttpRequest,
-    id: Option<Identity>,
+    id: Identity,
+    current: CurrentUser,
     form: web::Form<DeleteForm>,
-) -> impl Responder {
-
+) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-
-    if let Some(id) = id {
-
-        let (session_user, role, id) = extract_identity_data(Some(id));
-        
-        if session_user.to_lowercase() != slug.to_lowercase() && role != UserRole::Admin {
-            let err = CustomError::new(
-                406,
-                "Not authorized".to_string(),
-            );
-            println!("{}", &err);
-            return err.error_response()
-        } else {
-    
-            let user = User::get_from_slug(&slug);
-            
-            match user {
-                Ok(u) => {
-                    if form.verify.trim().to_string() == u.user_name {
-                        println!("User matches verify string - deleting");
-                        // forget id if delete target is user
-                        if session_user == u.slug {
-                            id.unwrap().logout();
-                        };
-    
-                        // Transfer User Created Objects to Global or Admin Account
-    
-                        // delete user
-                        User::delete(u.id).expect("Unable to delete user");
-                        return HttpResponse::Found().append_header(("Location", format!("/{}/user_index", &lang))).finish()
-                    } else {
-                        println!("User does not match verify string - return to delete page");
-                        return HttpResponse::Found().append_header(("Location", format!("/{}/delete_user/{}", &lang, u.id))).finish()
-                    };
-                },
-                Err(err) => {
-                    // no user returned for ID
-                    println!("{}", err);
-                    return err.error_response()
-                },
-            }
-        }
-    } else {
-        // Redirect to Login
-        return HttpResponse::Found().append_header(("Location", format!("/{}/log_in", &lang))).finish()
+    let user = editable(&current.0, &slug)?;
+    if form.verify.trim() != user.user_name {
+        return Ok(redirect(format!("/{lang}/delete_user/{slug}?failed")));
     }
-
+    User::delete(user.id)?;
+    Ok(if user.id == current.0.id {
+        id.logout();
+        redirect(format!("/{lang}"))
+    } else {
+        redirect(format!("/{lang}/user_index"))
+    })
 }

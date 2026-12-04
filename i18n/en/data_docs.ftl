@@ -118,7 +118,7 @@ update-button = Update
 
 ## Delete User
 delete-user = Delete user
-delete-user-explain = Continue here to delete your user profile.
+delete-user-explain = This permanently deletes the account and all of its characters.
 delete-user-colon = Delete User:
 delete-user-placeholder = User to delete...
 delete-user-helper = Enter the user name of the user you would like to delete. This action is permanent.
@@ -316,3 +316,4 @@ login-failed = That email and password don't match an account.
 code-failed = That code is wrong or has expired. Check it, or request another code.
 password-too-short = Passwords need at least 12 characters.
 profile-failed = That user name or email is invalid or already taken.
+delete-failed = That isn't the user name. Type it exactly to delete the account.
