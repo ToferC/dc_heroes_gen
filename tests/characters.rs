@@ -5,6 +5,7 @@ use dc_heroes_gen::database;
 use dc_heroes_gen::generate_unique_code;
 use dc_heroes_gen::models::*;
 use dc_heroes_gen::rules::catalog::Attribute;
+use dc_heroes_gen::rules::condition::Track;
 use dc_heroes_gen::rules::cost::Pick;
 use dc_heroes_gen::rules::gadget::{Gadget, GadgetAttribute, GadgetDesign};
 
@@ -68,4 +69,39 @@ fn character_round_trip() {
 
     User::delete(user.id).unwrap();
     assert!(Character::get_by_id(pulsar.id).is_err(), "characters cascade with their owner");
+}
+
+#[test]
+#[ignore]
+fn design_changes_update_the_character_but_play_does_not() {
+    dotenv::dotenv().ok();
+    database::init();
+
+    let code = generate_unique_code(8, false).to_lowercase();
+    let user = User::create(UserData {
+        user_name: code.clone(),
+        email: format!("{code}@example.com"),
+        password: "CORRECTHORSEBATTERY".to_owned(),
+        validated: true,
+        role: UserRole::User,
+    })
+    .unwrap();
+    let hero = Character::create(user.id, &CharacterData::new("Tempo")).unwrap();
+    let updated = || Character::get_by_id(hero.id).unwrap().updated_at;
+    assert_eq!(hero.created_at, hero.updated_at);
+
+    let flight = Trait::create(hero.id, &TraitData::new(TraitKind::Power, "Flight")).unwrap();
+    let after_add = updated();
+    assert!(after_add > hero.updated_at, "adding a trait updates the character");
+
+    Character::set_damage(hero.id, Track::Body, 2).unwrap();
+    Character::set_hero_points(hero.id, 10).unwrap();
+    assert_eq!(updated(), after_add, "play leaves it alone");
+
+    Trait::delete(flight.id).unwrap();
+    assert!(updated() > after_add, "removing a trait updates the character");
+    assert_eq!(Character::get_by_id(hero.id).unwrap().created_at, hero.created_at);
+
+    Character::delete(hero.id).unwrap();
+    User::delete(user.id).ok();
 }

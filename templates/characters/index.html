@@ -7,6 +7,7 @@
         <th scope="col">{{ fluent(key="character-name", lang=lang) }}</th>
         <th scope="col">{{ fluent(key="alter-ego", lang=lang) }}</th>
         <th scope="col" class="text-end">{{ fluent(key="hero-points", lang=lang) }}</th>
+        <th scope="col" class="text-end">{{ fluent(key="updated", lang=lang) }}</th>
         <th scope="col"><span class="visually-hidden">{{ fluent(key="actions", lang=lang) }}</span></th>
     </tr></thead>
     <tbody>
@@ -16,6 +17,7 @@
             {% if not row.character.public %}<span class="badge text-bg-secondary ms-1">{{ fluent(key="private", lang=lang) }}</span>{% endif %}</td>
         <td>{{ row.character.alter_ego }}</td>
         <td class="text-end{% if row.cost.remaining < 0 %} text-danger{% endif %}">{{ row.cost.spent }} / {{ row.cost.budget }}</td>
+        <td class="text-end text-nowrap">{{ row.character.updated_at | date(format="%Y-%m-%d") }}</td>
         <td class="text-end text-nowrap">
             {% if row.can_edit %}
             <a class="btn btn-sm btn-outline-primary" href="/{{ lang }}/character/{{ row.character.slug }}/edit">{{ fluent(key="edit", lang=lang) }}</a>
