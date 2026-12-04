@@ -28,14 +28,14 @@ const ATTRIBUTE_FIELDS: [(&str, Attribute); 9] = [
     ("influence", Attribute::Infl), ("aura", Attribute::Aura), ("spirit", Attribute::Spirit),
 ];
 
-type HandlerResult = Result<HttpResponse, CustomError>;
+pub(super) type HandlerResult = Result<HttpResponse, CustomError>;
 
 /// The reader's unit preference (cookie set by the navbar toggle), metric by default.
-fn units(req: &HttpRequest) -> Units {
+pub(super) fn units(req: &HttpRequest) -> Units {
     Units::parse(req.cookie("units").as_ref().map(|c| c.value()))
 }
 
-fn render(data: &AppData, template: &str, ctx: &Context) -> HandlerResult {
+pub(super) fn render(data: &AppData, template: &str, ctx: &Context) -> HandlerResult {
     Ok(HttpResponse::Ok().content_type("text/html; charset=utf-8").body(data.tmpl.render(template, ctx)?))
 }
 
@@ -52,7 +52,7 @@ fn is_owner(user: Option<&CurrentUser>, character: &Character) -> bool {
 }
 
 /// The character, if `user` created it: only creators may edit.
-fn owned(user: &CurrentUser, character: Character) -> Result<Character, CustomError> {
+pub(super) fn owned(user: &CurrentUser, character: Character) -> Result<Character, CustomError> {
     match is_owner(Some(user), &character) {
         true => Ok(character),
         false => Err(not_authorized()),
@@ -213,7 +213,7 @@ fn catalog_options() -> HashMap<String, Vec<CatalogOption>> {
 }
 
 /// Budget bar data.
-fn insert_budget(ctx: &mut Context, cost: &CostSheet, oob: bool) {
+pub(super) fn insert_budget(ctx: &mut Context, cost: &CostSheet, oob: bool) {
     let pct = match cost.budget {
         b if b > 0 => (cost.spent.max(0) * 100 / b).min(100),
         _ => 100,
@@ -235,6 +235,8 @@ fn insert_sheet(ctx: &mut Context, sheet: &CharacterSheet, lists_oob: bool, unit
     ctx.insert("traits", &traits);
     ctx.insert("kinds", &KINDS);
     ctx.insert("stat_fields", &stat_fields(&sheet.character, units));
+    let gadgets: Vec<_> = sheet.gadgets.iter().map(super::gadgets::gadget_view).collect();
+    ctx.insert("gadgets", &gadgets);
     ctx.insert("lists_oob", &lists_oob);
 }
 
@@ -347,6 +349,7 @@ pub async fn edit_character(
     insert_sheet(&mut ctx, &sheet, false, units(&req));
     insert_budget(&mut ctx, &sheet.cost(), false);
     ctx.insert("catalog", &catalog_options());
+    super::gadgets::insert_gadget_choices(&mut ctx);
     ctx.insert("default_budget", &catalog::DEFAULT_HERO_POINTS);
     render(&data, "characters/builder.html", &ctx)
 }

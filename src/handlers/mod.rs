@@ -7,6 +7,7 @@ pub mod errors;
 pub mod email;
 pub mod authentication_handlers;
 pub mod characters;
+pub mod gadgets;
 pub mod google_auth;
 
 pub use base::*;
@@ -18,4 +19,5 @@ pub use email::*;
 pub use errors::*;
 pub use authentication_handlers::*;
 pub use characters::*;
+pub use gadgets::*;
 pub use google_auth::*;

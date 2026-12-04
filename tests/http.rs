@@ -62,19 +62,26 @@ fn details(name: &str, strength: &str) -> Vec<(&'static str, String)> {
     form
 }
 
+/// The real app, with a fresh session key, against the test database.
+macro_rules! app {
+    () => {{
+        dotenv::dotenv().ok();
+        database::init();
+        test::init_service(
+            App::new()
+                .app_data(web::Data::new(AppData { tmpl: templates(), mail_client: SGClient::new("test".to_owned()), google: None }))
+                .configure(configure_services)
+                .wrap(IdentityMiddleware::default())
+                .wrap(session_middleware(Key::generate(), false)),
+        )
+        .await
+    }};
+}
+
 #[actix_web::test]
 #[ignore]
 async fn only_creators_edit_and_others_view_or_clone_public_characters() {
-    dotenv::dotenv().ok();
-    database::init();
-    let app = test::init_service(
-        App::new()
-            .app_data(web::Data::new(AppData { tmpl: templates(), mail_client: SGClient::new("test".to_owned()), google: None }))
-            .configure(configure_services)
-            .wrap(IdentityMiddleware::default())
-            .wrap(session_middleware(Key::generate(), false)),
-    )
-    .await;
+    let app = app!();
 
     let code = generate_unique_code(8, false).to_lowercase();
     let (alice, bob) = (new_user(&code, "alice"), new_user(&code, "bob"));
@@ -167,6 +174,61 @@ async fn only_creators_edit_and_others_view_or_clone_public_characters() {
     assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
     let res = send(&app, as_user(test::TestRequest::post().uri(&format!("/en/trait/{}", flight.id)).set_form([("aps", "1000")]), &alice_cookie)).await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+    User::delete(alice.id).unwrap();
+    User::delete(bob.id).unwrap();
+}
+
+#[actix_web::test]
+#[ignore]
+async fn only_creators_design_gadgets() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let (alice, bob) = (new_user(&code, "gadgeteer"), new_user(&code, "meddler"));
+    let (alice_cookie, bob_cookie) = (log_in(&app, &alice).await, log_in(&app, &bob).await);
+    let hero = Character::create(alice.id, &CharacterData { public: true, ..CharacterData::new(&format!("Tinker {code}")) }).unwrap();
+    let post = |uri: String, form: &str, cookie: &Cookie<'static>| test::TestRequest::post()
+        .uri(&uri)
+        .insert_header(("content-type", "application/x-www-form-urlencoded"))
+        .set_payload(form.to_owned())
+        .cookie(cookie.clone());
+    let body = |res: ServiceResponse<_>| async { String::from_utf8(test::read_body(res).await.to_vec()).unwrap() };
+
+    // Alice adds a gadget: the card and the budget bar come back.
+    let res = send(&app, post(format!("/en/character/{}/gadgets", hero.slug), "name=Machinegun", &alice_cookie)).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let html = body(res).await;
+    assert!(html.contains("Machinegun [Body: 2, R#: 5]") && html.contains(r#"id="budget""#), "{html}");
+    let gadget = CharacterSheet::load(&hero.slug).unwrap().gadgets.remove(0);
+
+    // She designs the book's Machinegun: 24 Hero Points.
+    let design = "name=Machinegun&reliability=2&taken_away=true&attr_attribute=Body&attr_aps=6&av=5&ev=5&range=5&ammo=10";
+    let html = body(send(&app, post(format!("/en/gadget/{}", gadget.id), design, &alice_cookie)).await).await;
+    assert!(html.contains("Machinegun [Body: 6, AV: 5, EV: 5, Range: 5, Ammo: 10, R#: 2]"), "{html}");
+    assert!(html.contains("24 HP"), "{html}");
+    let sheet = CharacterSheet::load(&hero.slug).unwrap();
+    assert!(sheet.cost().items.iter().any(|i| i.label == "Gadget: Machinegun" && i.hero_points == 24));
+
+    // Adding a power by name; unknown names and out-of-range values are refused.
+    let html = body(send(&app, post(format!("/en/gadget/{}", gadget.id), &format!("{design}&action=add_ability&new_ability=flight"), &alice_cookie)).await).await;
+    assert!(html.contains("Flight: 1"), "{html}");
+    let refused = |form: String| send(&app, post(format!("/en/gadget/{}", gadget.id), &form, &alice_cookie));
+    assert_eq!(refused(format!("{design}&action=add_ability&new_ability=Kryptonite")).await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(refused(design.replace("attr_aps=6", "attr_aps=1000")).await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(refused(design.replace("reliability=2", "reliability=4")).await.status(), StatusCode::BAD_REQUEST);
+
+    // Bob can neither add to, change nor delete Alice's gadgets.
+    let not_authorized = "/en/not_authorized";
+    assert_eq!(location(&send(&app, post(format!("/en/character/{}/gadgets", hero.slug), "name=Bomb", &bob_cookie)).await), not_authorized);
+    assert_eq!(location(&send(&app, post(format!("/en/gadget/{}", gadget.id), "name=Hacked", &bob_cookie)).await), not_authorized);
+    let res = send(&app, test::TestRequest::delete().uri(&format!("/en/gadget/{}", gadget.id)).cookie(bob_cookie.clone())).await;
+    assert_eq!(location(&res), not_authorized);
+    assert_eq!(CharacterSheet::load(&hero.slug).unwrap().gadgets[0].design.0.name(), "Machinegun");
+
+    // Alice deletes it.
+    let res = send(&app, test::TestRequest::delete().uri(&format!("/en/gadget/{}", gadget.id)).cookie(alice_cookie.clone())).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(CharacterSheet::load(&hero.slug).unwrap().gadgets.is_empty());
 
     User::delete(alice.id).unwrap();
     User::delete(bob.id).unwrap();

@@ -9,6 +9,8 @@ into a classic stat block you can read on any screen or paste into a forum post.
 - **Live Hero Point budget** — attributes, powers, skills (or individual subskills),
   advantages, drawbacks, wealth and gadgets are costed with the AP Purchase Chart as you edit,
   with an itemised breakdown and warnings for anything incomplete or over budget.
+- **Gadget designer** — gadgets and Omni-Gadgets with attributes (italic or not), powers,
+  skills, AV/EV/Range, Ammo, drawbacks, Reliability and Hardened Defenses, each priced live.
 - **Rules built in** — the full Appendix D catalog (168 powers, 14 skills, advantages,
   drawbacks, bonuses and limitations), linking, Factor Cost modifiers, gadget Reliability,
   Omni-Gadgets and Initiative.
@@ -134,8 +136,8 @@ Where the rulebook is ambiguous or inconsistent, the app follows these choices:
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). Still to come: editing bonuses and limitations in the builder,
-a gadget designer, a GraphQL API, archetypes, and French text for rule descriptions.
+See [docs/PLAN.md](docs/PLAN.md). Still to come: editing bonuses and limitations in the builder
+(including on gadget abilities), a GraphQL API, archetypes, and French text for rule descriptions.
 
 ## Licence
 

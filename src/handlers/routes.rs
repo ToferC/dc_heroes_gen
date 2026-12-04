@@ -57,5 +57,9 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(delete_character)
         .service(add_trait)
         .service(update_trait)
-        .service(delete_trait);
+        .service(delete_trait)
+        // gadgets
+        .service(add_gadget)
+        .service(update_gadget)
+        .service(delete_gadget);
 }

@@ -20,7 +20,7 @@
     {% include "characters/_budget.html" %}
 
     <ul class="nav nav-tabs flex-nowrap overflow-x-auto" role="tablist">
-        {% set tabs = ["details", "attributes", "Power", "Skill", "Advantage", "Drawback"] %}
+        {% set tabs = ["details", "attributes", "Power", "Skill", "Advantage", "Drawback", "gadgets"] %}
         {% for tab in tabs %}
         <li class="nav-item" role="presentation">
             <button class="nav-link text-nowrap{% if loop.first %} active{% endif %}" data-bs-toggle="tab"
@@ -85,7 +85,8 @@
             <div class="tab-pane" id="tab-attributes" role="tabpanel">
                 <div class="row g-3">
                     {% for f in stat_fields %}
-                    <div class="col-6 col-md-4 col-lg-3">
+                    {% if f.field == "wealth" %}<div class="w-100"></div>{% endif %}
+                    <div class="col-4">
                         <label class="form-label" for="{{ f.field }}">{% if f.field == "wealth" %}{{ fluent(key="wealth", lang=lang) }}{% else %}{{ f.label }}{% endif %}
                             <span class="small text-body-secondary">{{ fluent(key="fc", lang=lang) }} {{ f.fc }}</span></label>
                         <input class="form-control" id="{{ f.field }}" type="number" min="0" max="100" name="{{ f.field }}" value="{{ f.aps }}"
@@ -114,6 +115,27 @@
             {% include "characters/_trait_list.html" %}
         </div>
         {% endfor %}
+
+        <div class="tab-pane" id="tab-gadgets" role="tabpanel">
+            <form class="input-group mb-3" hx-post="/{{ lang }}/character/{{ character.slug }}/gadgets"
+                  hx-target="#list-gadgets" hx-swap="beforeend" hx-on::after-request="this.reset()">
+                <input class="form-control" name="name" required maxlength="128"
+                       placeholder="{{ fluent(key="gadget-name", lang=lang) }}" aria-label="{{ fluent(key="gadget-name", lang=lang) }}">
+                <label class="input-group-text gap-2">
+                    <input class="form-check-input mt-0" type="checkbox" name="omni" value="true">
+                    {{ fluent(key="omni-gadget", lang=lang) }}
+                </label>
+                <button class="btn btn-primary">{{ fluent(key="add", lang=lang) }}</button>
+            </form>
+            <p class="small text-body-secondary">{{ fluent(key="gadget-help", lang=lang) }}</p>
+            <datalist id="catalog-gadget-ability">
+                {% for option in catalog.Power %}<option value="{{ option.name }}">{{ option.detail }}</option>{% endfor %}
+                {% for option in catalog.Skill %}<option value="{{ option.name }}">{{ option.detail }}</option>{% endfor %}
+            </datalist>
+            <div id="list-gadgets">
+                {% for gv in gadgets %}{% include "characters/_gadget.html" %}{% endfor %}
+            </div>
+        </div>
     </div>
 </div>
 {% endblock content %}
