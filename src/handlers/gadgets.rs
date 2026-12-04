@@ -9,6 +9,7 @@ use tera::Context;
 use uuid::Uuid;
 
 use super::characters::{insert_budget, owned, render, HandlerResult};
+use super::modifiers::{self, insert_modifier_choices, modifier_row, ModifierRow};
 use crate::auth::CurrentUser;
 use crate::errors::CustomError;
 use crate::models::{Character, CharacterGadget, CharacterSheet};
@@ -68,6 +69,20 @@ pub struct GadgetForm {
     new_ability: String,
     #[serde(default)]
     new_drawback: String,
+    /// Bonus and limitation rows: owner (`attr:<row>` or `ab:<row>`), name, level, size.
+    #[serde(default)]
+    mod_owner: Vec<String>,
+    #[serde(default)]
+    mod_name: Vec<String>,
+    #[serde(default)]
+    mod_level: Vec<String>,
+    #[serde(default)]
+    mod_value: Vec<String>,
+    /// For `add_modifier`: the row it goes on and its name.
+    #[serde(default)]
+    new_modifier_owner: String,
+    #[serde(default)]
+    new_modifier: String,
 }
 
 /// APs from a form field; blank is 0.
@@ -116,17 +131,35 @@ pub fn apply(form: GadgetForm, stored: &GadgetDesign) -> Result<GadgetDesign, Cu
             }))
         }
         GadgetDesign::Standard(g) => {
+            // Bonuses and limitations, edited first so they then move with their rows.
+            let mut modifiers: Vec<(String, Pick)> = form.mod_owner.iter().cloned()
+                .zip(modifiers::parse_rows(&form.mod_name, &form.mod_level, &form.mod_value)?)
+                .collect();
+            if let Some(i) = modifiers::removed_row(action).filter(|i| *i < modifiers.len()) {
+                modifiers.remove(i);
+            }
+            if action == "add_modifier" {
+                modifiers.push((form.new_modifier_owner.clone(), modifiers::new_pick(&form.new_modifier)?));
+            }
+            let of = |owner: String| -> Vec<Pick> {
+                modifiers.iter().filter(|(o, _)| *o == owner).map(|(_, pick)| pick.clone()).collect()
+            };
+
             let mut attributes = form.attr_attribute.iter().zip(&form.attr_aps).enumerate()
                 .map(|(i, (attribute, aps))| Ok(GadgetAttribute {
                     attribute: *attribute,
                     aps: number("APs", aps)?,
                     italic: form.attr_italic.contains(&i),
-                    modifiers: g.attributes.get(i).map(|a| a.modifiers.clone()).unwrap_or_default(),
+                    modifiers: of(format!("attr:{i}")),
                 }))
                 .collect::<Result<Vec<_>, CustomError>>()?;
-            let mut abilities = form.ab_name.iter().zip(&form.ab_aps)
-                .map(|(name, aps)| catalog_ability(name, number("APs", aps)?)
-                    .ok_or_else(|| bad_request(format!("Not in the rules catalog: {name}"))))
+            let mut abilities = form.ab_name.iter().zip(&form.ab_aps).enumerate()
+                .map(|(i, (name, aps))| {
+                    let mut ability = catalog_ability(name, number("APs", aps)?)
+                        .ok_or_else(|| bad_request(format!("Not in the rules catalog: {name}")))?;
+                    ability.modifiers = of(format!("ab:{i}"));
+                    Ok(ability)
+                })
                 .collect::<Result<Vec<_>, CustomError>>()?;
             let mut drawbacks = form.dr_name.iter().enumerate()
                 .map(|(i, name)| Ok(Pick {
@@ -189,6 +222,13 @@ struct DrawbackRow<'a> {
     variable: bool,
 }
 
+/// A row a bonus or limitation can go on.
+#[derive(Serialize)]
+struct ModifierOwner {
+    key: String,
+    label: String,
+}
+
 #[derive(Serialize)]
 pub(super) struct GadgetView<'a> {
     id: Uuid,
@@ -197,6 +237,9 @@ pub(super) struct GadgetView<'a> {
     hero_points: i32,
     warnings: Vec<String>,
     drawbacks: Vec<DrawbackRow<'a>>,
+    modifiers: Vec<ModifierRow<'a>>,
+    /// Attributes and Powers (Skills take no bonuses or limitations).
+    modifier_owners: Vec<ModifierOwner>,
 }
 
 pub(super) fn gadget_view(g: &CharacterGadget) -> GadgetView<'_> {
@@ -219,7 +262,20 @@ pub(super) fn gadget_view(g: &CharacterGadget) -> GadgetView<'_> {
             .collect(),
         GadgetDesign::Omni(_) => vec![],
     };
-    GadgetView { id: g.id, design, summary: design.summary(), hero_points, warnings, drawbacks }
+    let (mut modifiers, mut modifier_owners) = (vec![], vec![]);
+    if let GadgetDesign::Standard(s) = design {
+        let rows = s.attributes.iter().enumerate()
+            .map(|(i, a)| (format!("attr:{i}"), a.attribute.label(), &a.modifiers, true))
+            .chain(s.abilities.iter().enumerate()
+                .map(|(i, a)| (format!("ab:{i}"), a.name.clone(), &a.modifiers, a.kind == AbilityKind::Power)));
+        for (key, label, picks, accepts) in rows {
+            modifiers.extend(picks.iter().map(|pick| modifier_row(key.clone(), label.clone(), pick)));
+            if accepts {
+                modifier_owners.push(ModifierOwner { key, label });
+            }
+        }
+    }
+    GadgetView { id: g.id, design, summary: design.summary(), hero_points, warnings, drawbacks, modifiers, modifier_owners }
 }
 
 /// Choices the gadget cards offer: attributes, Reliability Numbers and drawbacks.
@@ -235,6 +291,7 @@ pub(super) fn insert_gadget_choices(ctx: &mut Context) {
 /// Renders one gadget card with the budget bar out of band.
 fn gadget_response(data: &AppData, mut ctx: Context, character: &Character, gadget_id: Option<Uuid>) -> HandlerResult {
     insert_gadget_choices(&mut ctx);
+    insert_modifier_choices(&mut ctx);
     let sheet = CharacterSheet::load(&character.slug)?;
     insert_budget(&mut ctx, &sheet.cost(), true);
     ctx.insert("character", &sheet.character);
@@ -374,6 +431,27 @@ mod tests {
         assert_eq!(err("name=Gun&attr_attribute=Body&attr_aps=lots"), 400);
         assert_eq!(err("name=Gun&ab_name=Kryptonite+Breath&ab_aps=3"), 400);
         assert_eq!(err("name=Gun&action=add_ability&new_ability=nope"), 400);
+    }
+
+    #[test]
+    fn modifiers_follow_their_rows() {
+        let base = "name=Robot&reliability=5&attr_attribute=Body&attr_aps=15&ab_name=Bomb&ab_aps=20";
+        // The Giant Robot's Bomb: a miscellaneous limitation worth -2 Factor Cost.
+        let g = as_standard(apply(form(&format!(
+            "{base}&action=add_modifier&new_modifier_owner=ab:0&new_modifier=Miscellaneous+Limitation")), &standard()).unwrap());
+        assert_eq!(g.abilities[0].modifiers[0].name, "Miscellaneous Limitation");
+        let g = as_standard(apply(form(&format!(
+            "{base}&mod_owner=ab:0&mod_name=Miscellaneous+Limitation&mod_level=&mod_value=2")), &standard()).unwrap());
+        assert_eq!(g.abilities[0].modifiers[0].value, Some(-2));
+        assert!(g.attributes[0].modifiers.is_empty());
+        // Removing the attribute row above keeps the Bomb's limitation with the Bomb.
+        let g = as_standard(apply(form(&format!(
+            "{base}&mod_owner=ab:0&mod_name=No+Range&mod_level=&mod_value=&action=remove_attribute:0")), &standard()).unwrap());
+        assert_eq!((g.attributes.len(), g.abilities[0].modifiers[0].name.as_str()), (0, "No Range"));
+        // Removing the modifier itself.
+        let g = as_standard(apply(form(&format!(
+            "{base}&mod_owner=ab:0&mod_name=No+Range&mod_level=&mod_value=&action=remove_modifier:0")), &standard()).unwrap());
+        assert!(g.abilities[0].modifiers.is_empty());
     }
 
     #[test]

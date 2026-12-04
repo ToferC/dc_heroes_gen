@@ -233,3 +233,47 @@ async fn only_creators_design_gadgets() {
     User::delete(alice.id).unwrap();
     User::delete(bob.id).unwrap();
 }
+
+#[actix_web::test]
+#[ignore]
+async fn power_bonuses_and_limitations_change_cost() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let (alice, bob) = (new_user(&code, "blaster"), new_user(&code, "lurker"));
+    let (alice_cookie, bob_cookie) = (log_in(&app, &alice).await, log_in(&app, &bob).await);
+    let hero = Character::create(alice.id, &CharacterData::new(&format!("Blaster {code}"))).unwrap();
+    let blast = Trait::create(hero.id, &TraitData { aps: 5, ..TraitData::new(TraitKind::Power, "Energy Blast") }).unwrap();
+    let post = |form: &str, cookie: &Cookie<'static>| test::TestRequest::post()
+        .uri(&format!("/en/trait/{}", blast.id))
+        .insert_header(("content-type", "application/x-www-form-urlencoded"))
+        .set_payload(form.to_owned())
+        .cookie(cookie.clone());
+    let cost = || {
+        let sheet = CharacterSheet::load(&hero.slug).unwrap();
+        sheet.cost().items.iter().find(|i| i.label == "Energy Blast").unwrap().hero_points
+    };
+    assert_eq!(cost(), 27); // 5 APs at FC 3: 12 + 15
+
+    // No Range: FC 2 → 8 + 15.
+    let res = send(&app, post("aps=5&action=add_modifier&new_modifier=No+Range", &alice_cookie)).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(cost(), 23);
+    // Add a miscellaneous limitation of 1: stored as -1, FC 3 - 1 - 1 = 1 → 5 + 15.
+    let rows = "aps=5&mod_name=No+Range&mod_level=&mod_value=&mod_name=Miscellaneous+Limitation&mod_level=&mod_value=1";
+    send(&app, post(rows, &alice_cookie)).await;
+    let stored = Trait::get_by_id(blast.id).unwrap().data.modifiers.0;
+    assert_eq!(stored.iter().map(|m| (m.name.as_str(), m.value)).collect::<Vec<_>>(), [("No Range", None), ("Miscellaneous Limitation", Some(-1))]);
+    assert_eq!(cost(), 20);
+    // Remove No Range.
+    send(&app, post(&format!("{rows}&action=remove_modifier:0"), &alice_cookie)).await;
+    assert_eq!(Trait::get_by_id(blast.id).unwrap().data.modifiers.0.len(), 1);
+
+    // Unknown names and oversized values are refused; Bob cannot add modifiers.
+    assert_eq!(send(&app, post("aps=5&action=add_modifier&new_modifier=Kryptonite", &alice_cookie)).await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(send(&app, post("aps=5&mod_name=Miscellaneous+Bonus&mod_level=&mod_value=50", &alice_cookie)).await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(location(&send(&app, post("aps=5&action=add_modifier&new_modifier=Usable+On+Others", &bob_cookie)).await), "/en/not_authorized");
+    assert_eq!(Trait::get_by_id(blast.id).unwrap().data.modifiers.0.len(), 1);
+
+    User::delete(alice.id).unwrap();
+    User::delete(bob.id).unwrap();
+}

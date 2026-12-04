@@ -287,3 +287,7 @@ omni-range-b = Mental Attributes
 omni-range-c = Physical and Mental Powers
 omni-range-d = Italicized Attributes
 gadget-attributes = Attributes
+bonuses = Bonuses
+limitations = Limitations
+fc-change = Factor Cost change
+applies-to = Applies to

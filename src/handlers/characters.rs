@@ -11,13 +11,15 @@ use uuid::Uuid;
 
 use crate::auth::CurrentUser;
 use crate::errors::CustomError;
-use crate::models::{
+use crate::models::{Json, 
     AttributeAps, Character, CharacterData, CharacterSheet, Trait, TraitData, TraitKind,
 };
 use crate::rules::benchmark::{self, Units};
 use crate::rules::catalog::{self, Attribute, Subskill, Value};
 use crate::rules::cost::{Attributes, CostSheet};
 use crate::{generate_basic_context, AppData};
+
+use super::modifiers::{self, insert_modifier_choices, modifier_row, ModifierRow};
 
 const KINDS: [TraitKind; 4] = [TraitKind::Power, TraitKind::Skill, TraitKind::Advantage, TraitKind::Drawback];
 
@@ -129,6 +131,7 @@ struct TraitView<'a> {
     hero_points: Option<i32>,
     warnings: Vec<String>,
     info: Option<CatalogInfo>,
+    modifiers: Vec<ModifierRow<'a>>,
 }
 
 fn trait_view<'a>(t: &'a Trait, attributes: &Attributes, units: Units) -> TraitView<'a> {
@@ -138,7 +141,8 @@ fn trait_view<'a>(t: &'a Trait, attributes: &Attributes, units: Units) -> TraitV
         (TraitKind::Power, Some(def)) => benchmark::describe_power(def, aps.max(0) as u32, units),
         _ => vec![],
     };
-    TraitView { t, aps, description, hero_points, warnings, info: catalog_info(t.data.kind, &t.data.name) }
+    let modifiers = t.data.modifiers.0.iter().map(|pick| modifier_row(String::new(), String::new(), pick)).collect();
+    TraitView { t, aps, description, hero_points, warnings, info: catalog_info(t.data.kind, &t.data.name), modifiers }
 }
 
 /// An Attribute or Wealth input with its value and real-world meaning.
@@ -235,6 +239,8 @@ fn insert_sheet(ctx: &mut Context, sheet: &CharacterSheet, lists_oob: bool, unit
     ctx.insert("traits", &traits);
     ctx.insert("kinds", &KINDS);
     ctx.insert("stat_fields", &stat_fields(&sheet.character, units));
+    // Trait rows (re-rendered out of band on details saves) offer these.
+    insert_modifier_choices(ctx);
     let gadgets: Vec<_> = sheet.gadgets.iter().map(super::gadgets::gadget_view).collect();
     ctx.insert("gadgets", &gadgets);
     ctx.insert("lists_oob", &lists_oob);
@@ -397,6 +403,7 @@ pub struct NewTraitForm {
 fn trait_response(data: &AppData, mut ctx: Context, character_id: Uuid, trait_id: Option<Uuid>, units: Units) -> HandlerResult {
     let sheet = CharacterSheet::load(&Character::get_by_id(character_id)?.slug)?;
     let attributes = Attributes::from(&sheet.character.data.attributes);
+    insert_modifier_choices(&mut ctx);
     insert_budget(&mut ctx, &sheet.cost(), true);
     ctx.insert("character", &sheet.character);
     if let Some(t) = trait_id.and_then(|id| sheet.traits.iter().find(|t| t.id == id)) {
@@ -438,8 +445,9 @@ pub async fn add_trait(
     trait_response(&data, ctx, character.id, Some(created.id), units(&req))
 }
 
-/// Editable trait fields; the kind, name and modifiers are kept.
-#[derive(Deserialize)]
+/// Editable trait fields; the kind and name are kept. Powers also carry bonus and
+/// limitation rows, added and removed with `action` (`add_modifier`, `remove_modifier:<row>`).
+#[derive(Debug, Default, Deserialize)]
 pub struct TraitForm {
     aps: Option<i32>,
     #[serde(default)]
@@ -450,6 +458,43 @@ pub struct TraitForm {
     subskills: Vec<String>,
     #[serde(default)]
     notes: String,
+    #[serde(default)]
+    mod_name: Vec<String>,
+    #[serde(default)]
+    mod_level: Vec<String>,
+    #[serde(default)]
+    mod_value: Vec<String>,
+    action: Option<String>,
+    #[serde(default)]
+    new_modifier: String,
+}
+
+/// Applies a submitted trait form to the stored trait.
+pub fn apply_trait_form(form: TraitForm, stored: TraitData) -> Result<TraitData, CustomError> {
+    let modifiers = match stored.kind {
+        TraitKind::Power => {
+            let mut rows = modifiers::parse_rows(&form.mod_name, &form.mod_level, &form.mod_value)?;
+            let action = form.action.as_deref().unwrap_or_default();
+            if action == "add_modifier" {
+                rows.push(modifiers::new_pick(&form.new_modifier)?);
+            }
+            if let Some(i) = modifiers::removed_row(action).filter(|i| *i < rows.len()) {
+                rows.remove(i);
+            }
+            Json(rows)
+        }
+        _ => stored.modifiers,
+    };
+    Ok(TraitData {
+        aps: form.aps.unwrap_or(0),
+        linked: form.linked,
+        level: form.level.filter(|l| !l.is_empty()),
+        value: form.value,
+        subskills: form.subskills,
+        notes: form.notes,
+        modifiers,
+        ..stored
+    })
 }
 
 /// The trait and its character, if `user` may edit them.
@@ -472,17 +517,7 @@ pub async fn update_trait(
     let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
     let (t, character) = owned_trait(&user, trait_id)?;
     let form: TraitForm = serde_html_form::from_bytes(&body)?;
-
-    let updated = TraitData {
-        aps: form.aps.unwrap_or(0),
-        linked: form.linked,
-        level: form.level.filter(|l| !l.is_empty()),
-        value: form.value,
-        subskills: form.subskills,
-        notes: form.notes,
-        ..t.data
-    };
-    Trait::update(trait_id, &updated)?;
+    Trait::update(trait_id, &apply_trait_form(form, t.data)?)?;
     trait_response(&data, ctx, character.id, Some(trait_id), units(&req))
 }
 

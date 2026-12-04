@@ -331,6 +331,7 @@ impl TraitData {
         check_len("Notes", &self.notes, MAX_TEXT)?;
         check(self.subskills.len() <= MAX_LIST, "Too many subskills")?;
         check(self.modifiers.0.len() <= MAX_LIST, "Too many bonuses and limitations")?;
+        check_modifiers(&self.modifiers.0)?;
         for name in self.subskills.iter().chain(self.modifiers.0.iter().map(|m| &m.name)) {
             check_len("Names", name, MAX_NAME)?;
         }
@@ -446,6 +447,11 @@ pub struct CharacterGadget {
     pub updated_at: NaiveDateTime,
 }
 
+/// Bonus and limitation values (Factor Cost changes) stay within ±10.
+fn check_modifiers(modifiers: &[Pick]) -> Result<(), CustomError> {
+    check(modifiers.iter().filter_map(|m| m.value).all(|v| (-10..=10).contains(&v)), "Bonus and limitation values must be between -10 and 10")
+}
+
 /// Checks a gadget design's name, sizes and AP values.
 pub fn validate_gadget(design: &GadgetDesign) -> Result<(), CustomError> {
     check(!design.name().trim().is_empty(), "A gadget needs a name")?;
@@ -464,6 +470,10 @@ pub fn validate_gadget(design: &GadgetDesign) -> Result<(), CustomError> {
             }
             for name in g.abilities.iter().map(|a| &a.name).chain(g.drawbacks.iter().map(|d| &d.name)) {
                 check_len("Names", name, MAX_NAME)?;
+            }
+            for modifiers in g.attributes.iter().map(|a| &a.modifiers).chain(g.abilities.iter().map(|a| &a.modifiers)) {
+                check(modifiers.len() <= MAX_LIST, "Too many bonuses and limitations")?;
+                check_modifiers(modifiers)?;
             }
         }
         GadgetDesign::Omni(o) => {

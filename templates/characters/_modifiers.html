@@ -1,0 +1,25 @@
+{# Bonus and limitation rows. Expects `rows` (ModifierRow list) and `with_owner` (gadgets). #}
+{% for m in rows %}
+<div class="input-group input-group-sm mb-1">
+    {% if with_owner %}<input type="hidden" name="mod_owner" value="{{ m.owner }}">{% endif %}
+    <input type="hidden" name="mod_name" value="{{ m.pick.name }}">
+    <span class="input-group-text flex-grow-1 text-start">
+        {% if with_owner %}<span class="text-body-secondary me-1">{{ m.owner_label }}:</span>{% endif %}
+        {{ m.pick.name }}
+    </span>
+    {% if m.levels %}
+    <select name="mod_level" class="form-select" style="max-width: 10rem" aria-label="{{ fluent(key="level", lang=lang) }}">
+        <option value="">—</option>
+        {% for level in m.levels %}<option{% if m.pick.level == level %} selected{% endif %}>{{ level }}</option>{% endfor %}
+    </select>
+    {% else %}<input type="hidden" name="mod_level" value="">{% endif %}
+    {% if m.variable %}
+    <input name="mod_value" type="number" min="0" max="10" value="{% if m.size %}{{ m.size }}{% endif %}" class="form-control" style="max-width: 5rem"
+           placeholder="{{ fluent(key="fc", lang=lang) }}" aria-label="{{ m.pick.name }}: {{ fluent(key="fc-change", lang=lang) }}">
+    {% else %}<input type="hidden" name="mod_value" value="">{% endif %}
+    <span class="input-group-text {% if m.bonus %}text-danger-emphasis{% else %}text-success-emphasis{% endif %}"
+          title="{{ fluent(key="fc-change", lang=lang) }}">{% if m.fc is number %}{% if m.fc > 0 %}+{% endif %}{{ m.fc }} {{ fluent(key="fc", lang=lang) }}{% else %}?{% endif %}</span>
+    <button class="btn btn-outline-danger" name="action" value="remove_modifier:{{ loop.index0 }}"
+            aria-label="{{ fluent(key="remove", lang=lang) }} {{ m.pick.name }}">&times;</button>
+</div>
+{% endfor %}

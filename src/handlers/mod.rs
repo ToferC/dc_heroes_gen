@@ -8,6 +8,7 @@ pub mod email;
 pub mod authentication_handlers;
 pub mod characters;
 pub mod gadgets;
+pub mod modifiers;
 pub mod google_auth;
 
 pub use base::*;

@@ -123,6 +123,30 @@
                 <button class="btn btn-outline-primary" name="action" value="add_drawback">{{ fluent(key="add", lang=lang) }}</button>
             </div>
         </section>
+
+        {% if gv.modifier_owners %}
+        <section class="col-12">
+            <h4 class="h6 mb-1">{{ fluent(key="bonuses-limitations", lang=lang) }}</h4>
+            <div style="max-width: 48rem">
+                {% set rows = gv.modifiers %}{% set with_owner = true %}
+                {% include "characters/_modifiers.html" %}
+                <div class="input-group input-group-sm adder">
+                    <select name="new_modifier_owner" class="form-select" style="max-width: 12rem" aria-label="{{ fluent(key="applies-to", lang=lang) }}">
+                        {% for owner in gv.modifier_owners %}<option value="{{ owner.key }}">{{ owner.label }}</option>{% endfor %}
+                    </select>
+                    <select name="new_modifier" class="form-select" aria-label="{{ fluent(key="bonuses-limitations", lang=lang) }}">
+                        <optgroup label="{{ fluent(key="bonuses", lang=lang) }}">
+                        {% for name in bonus_names %}<option>{{ name }}</option>{% endfor %}
+                </optgroup>
+                <optgroup label="{{ fluent(key="limitations", lang=lang) }}">
+                    {% for name in limitation_names %}<option>{{ name }}</option>{% endfor %}
+                        </optgroup>
+                    </select>
+                    <button class="btn btn-outline-primary" name="action" value="add_modifier">{{ fluent(key="add", lang=lang) }}</button>
+                </div>
+            </div>
+        </section>
+        {% endif %}
     </div>
     {% endif %}
 
