@@ -1,5 +1,5 @@
 {% set t = tv.t %}
-<form id="trait-{{ t.id }}" class="trait-row card card-body mb-2 py-2"
+<form id="trait-{{ t.id }}" class="trait-row card card-body mb-2 py-2" data-name="{{ t.name }}"
       hx-post="/{{ lang }}/trait/{{ t.id }}" hx-trigger="change[!event.target.closest('.adder')], submit"
       hx-target="this" hx-swap="outerHTML">
     <div class="d-flex flex-wrap align-items-center gap-2">

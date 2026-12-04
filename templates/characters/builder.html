@@ -5,6 +5,40 @@
     /* Tab panes inside the details form */
     .tab-content > form > .tab-pane { display: none; }
     .tab-content > form > .tab-pane.active { display: block; }
+
+    /* Catalog pickers (static/js/picker.js) */
+    .picker { position: relative; flex: 1 1 auto; min-width: 0; }
+    .picker-head { display: none; }
+    .picker-list {
+        display: none; position: absolute; z-index: 1000; top: calc(100% + .25rem); left: 0; right: 0;
+        max-height: 24rem; overflow-y: auto; margin: 0; padding: .25rem 0; list-style: none;
+        background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .5rem;
+        box-shadow: 0 .75rem 1.5rem rgba(0, 0, 0, .15);
+    }
+    .picker.open .picker-list { display: block; }
+    .picker-group {
+        position: sticky; top: -.25rem; padding: .5rem .9rem .25rem; background: var(--bs-body-bg);
+        font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bs-secondary-color);
+    }
+    .picker-option { display: flex; align-items: center; gap: .75rem; padding: .45rem .9rem; cursor: pointer; }
+    .picker-option[aria-selected="true"], .picker-option:hover { background: var(--bs-primary-bg-subtle); }
+    .picker-name { display: block; font-weight: 600; }
+    .picker-detail { display: block; font-size: .8rem; color: var(--bs-secondary-color); }
+    .picker-name mark { padding: 0; background: var(--bs-warning-bg-subtle); color: inherit; }
+    .picker-owned { display: none; margin-left: auto; color: var(--bs-success); font-weight: 700; }
+    .picker-option.taken .picker-owned { display: inline; }
+    .picker-empty { padding: .45rem .9rem; color: var(--bs-secondary-color); }
+    /* Phones: a sheet from the bottom, its shadow dimming the page */
+    @media (max-width: 575.98px) {
+        .picker.open {
+            position: fixed; z-index: 1050; left: 0; right: 0; bottom: 0; height: 85vh;
+            display: flex; flex-direction: column; padding: .75rem 1rem 0;
+            background: var(--bs-body-bg); border-radius: 1rem 1rem 0 0; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45);
+        }
+        .picker.open .picker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+        .picker.open .picker-list { position: static; flex: 1; max-height: none; margin-top: .5rem; border: 0; box-shadow: none; }
+        .picker.open .picker-option { padding: .7rem .25rem; border-bottom: 1px solid var(--bs-border-color-translucent); }
+    }
 </style>
 
 <div class="py-3">
@@ -103,17 +137,14 @@
 
         {% for kind in kinds %}
         <div class="tab-pane" id="tab-{{ kind }}" role="tabpanel">
-            <form class="input-group mb-3" hx-post="/{{ lang }}/character/{{ character.slug }}/traits"
+            <form class="mb-3" style="max-width: 40rem" hx-post="/{{ lang }}/character/{{ character.slug }}/traits"
                   hx-target="#list-{{ kind }}" hx-swap="beforeend" hx-on::after-request="this.reset()">
                 <input type="hidden" name="kind" value="{{ kind }}">
-                <input class="form-control" name="name" list="catalog-{{ kind }}" required autocomplete="off"
-                       placeholder="{{ fluent(key="search-" ~ kind | lower, lang=lang) }}"
-                       aria-label="{{ fluent(key="search-" ~ kind | lower, lang=lang) }}">
-                <button class="btn btn-primary">{{ fluent(key="add", lang=lang) }}</button>
+                {% set picker_options = kind %}{% set picker_name = "name" %}{% set picker_owned = "#list-" ~ kind %}{% set picker_submit = "" %}
+                {% set picker_title = fluent(key="tab-" ~ kind | lower, lang=lang) %}
+                {% set picker_placeholder = fluent(key="search-" ~ kind | lower, lang=lang) %}
+                {% include "characters/_picker.html" %}
             </form>
-            <datalist id="catalog-{{ kind }}">
-                {% for option in catalog[kind] %}<option value="{{ option.name }}">{{ option.detail }}</option>{% endfor %}
-            </datalist>
             {% include "characters/_trait_list.html" %}
         </div>
         {% endfor %}
@@ -130,10 +161,7 @@
                 <button class="btn btn-primary">{{ fluent(key="add", lang=lang) }}</button>
             </form>
             <p class="small text-body-secondary">{{ fluent(key="gadget-help", lang=lang) }}</p>
-            <datalist id="catalog-gadget-ability">
-                {% for option in catalog.Power %}<option value="{{ option.name }}">{{ option.detail }}</option>{% endfor %}
-                {% for option in catalog.Skill %}<option value="{{ option.name }}">{{ option.detail }}</option>{% endfor %}
-            </datalist>
+            {% include "characters/_picker_options.html" %}
             <div id="list-gadgets">
                 {% for gv in gadgets %}{% include "characters/_gadget.html" %}{% endfor %}
             </div>
@@ -141,3 +169,7 @@
     </div>
 </div>
 {% endblock content %}
+
+{% block scripts %}
+<script src="/static/js/picker.js"></script>
+{% endblock scripts %}

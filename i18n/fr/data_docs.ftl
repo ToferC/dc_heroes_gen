@@ -328,3 +328,13 @@ figure-slight_male = Homme mince
 figure-slight_female = Femme mince
 figure-muscular_male = Homme musclé
 figure-muscular_female = Femme musclée
+
+# Catalog pickers
+done = Terminé
+taken = Déjà pris
+no-matches = Aucun résultat
+group-physical = Physique
+group-mental = Mental
+group-mystical = Mystique
+group-other = Autre
+group-skill = Compétences

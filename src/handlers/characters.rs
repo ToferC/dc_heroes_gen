@@ -178,20 +178,33 @@ fn stat_fields(character: &Character, units: Units) -> Vec<StatField> {
     fields
 }
 
-/// A catalog entry for the "add" pickers.
-#[derive(Serialize)]
+/// A catalog entry for the "add" pickers. Entries with a group are listed under its heading.
+#[derive(Clone, Serialize)]
 struct CatalogOption {
     name: &'static str,
     detail: String,
+    group: &'static str,
 }
 
+/// Powers are grouped by the kind of Attribute they link to.
+fn power_group(link: Option<Attribute>) -> &'static str {
+    use Attribute::*;
+    match link {
+        Some(Dex | Str | Body) => "physical",
+        Some(Int | Will | Mind) => "mental",
+        Some(Infl | Aura | Spirit) => "mystical",
+        None => "other",
+    }
+}
+
+/// Picker entries for each trait kind, and for gadgets (powers then skills).
 fn catalog_options() -> HashMap<String, Vec<CatalogOption>> {
     let value = |v: &Value| match v {
         Value::Fixed(hp) => format!("{} HP", hp.abs()),
         Value::Levels(levels) => levels.iter().map(|(n, hp)| format!("{n} {hp}")).collect::<Vec<_>>().join(" / "),
         Value::Variable => "variable".to_owned(),
     };
-    let powers = catalog::POWERS.iter().map(|p| CatalogOption {
+    let mut powers: Vec<_> = catalog::POWERS.iter().map(|p| CatalogOption {
         name: p.name,
         detail: format!(
             "{} · BC {} · FC {} · {}",
@@ -200,19 +213,25 @@ fn catalog_options() -> HashMap<String, Vec<CatalogOption>> {
             p.factor_cost.map_or("—".into(), |fc| fc.to_string()),
             p.range.label(),
         ),
-    });
-    let skills = catalog::SKILLS.iter().map(|s| CatalogOption {
+        group: power_group(p.link),
+    }).collect();
+    let order = ["physical", "mental", "mystical", "other"];
+    powers.sort_by_key(|p| order.iter().position(|g| *g == p.group));
+    let skills: Vec<_> = catalog::SKILLS.iter().map(|s| CatalogOption {
         name: s.name,
         detail: format!("{} · BC {} · FC {}", s.link.label(), s.base_cost, s.factor_cost),
-    });
+        group: "",
+    }).collect();
+    let gadget = powers.iter().cloned().chain(skills.iter().map(|s| CatalogOption { group: "skill", ..s.clone() })).collect();
     let traits = |defs: &'static [catalog::TraitDef]| {
-        defs.iter().map(|d| CatalogOption { name: d.name, detail: value(&d.value) }).collect::<Vec<_>>()
+        defs.iter().map(|d| CatalogOption { name: d.name, detail: value(&d.value), group: "" }).collect::<Vec<_>>()
     };
     HashMap::from([
-        ("Power".to_owned(), powers.collect()),
-        ("Skill".to_owned(), skills.collect()),
+        ("Power".to_owned(), powers),
+        ("Skill".to_owned(), skills),
         ("Advantage".to_owned(), traits(catalog::ADVANTAGES)),
         ("Drawback".to_owned(), traits(catalog::DRAWBACKS)),
+        ("Gadget".to_owned(), gadget),
     ])
 }
 
@@ -565,4 +584,21 @@ pub async fn benchmarks(
     let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
     ctx.insert("benchmarks", &benchmark::table(units(&req)));
     render(&data, "benchmarks.html", &ctx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pickers_list_powers_by_group_and_gadgets_add_skills() {
+        let options = catalog_options();
+        let groups: Vec<_> = options["Power"].iter().map(|o| o.group).collect();
+        let mut seen = groups.clone();
+        seen.dedup();
+        assert_eq!(seen, ["physical", "mental", "mystical", "other"], "each group listed once, in order");
+        let gadget = &options["Gadget"];
+        assert_eq!(gadget.len(), options["Power"].len() + options["Skill"].len());
+        assert!(gadget.iter().skip(options["Power"].len()).all(|o| o.group == "skill"));
+    }
 }
