@@ -412,6 +412,25 @@ fn trait_response(data: &AppData, mut ctx: Context, character_id: Uuid, trait_id
     render(data, "characters/_trait_response.html", &ctx)
 }
 
+/// The catalog's spelling of a trait name, if the catalog has it.
+pub(crate) fn catalog_name(kind: TraitKind, name: &str) -> Option<&'static str> {
+    match kind {
+        TraitKind::Power => catalog::power(name).map(|d| d.name),
+        TraitKind::Skill => catalog::skill(name).map(|d| d.name),
+        TraitKind::Advantage => catalog::advantage(name).map(|d| d.name),
+        TraitKind::Drawback => catalog::drawback(name).map(|d| d.name),
+    }
+}
+
+/// A new trait from the catalog, with 1 AP for Powers and Skills.
+pub(crate) fn new_trait(kind: TraitKind, name: &'static str) -> TraitData {
+    let mut data = TraitData::new(kind, name);
+    if matches!(kind, TraitKind::Power | TraitKind::Skill) {
+        data.aps = 1;
+    }
+    data
+}
+
 #[post("/{lang}/character/{slug}/traits")]
 pub async fn add_trait(
     data: web::Data<AppData>,
@@ -425,23 +444,12 @@ pub async fn add_trait(
     let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
     let character = owned(&user, Character::get_by_slug(&slug)?)?;
 
-    // Store the catalog's spelling of the name.
-    let name = match form.kind {
-        TraitKind::Power => catalog::power(&form.name).map(|d| d.name),
-        TraitKind::Skill => catalog::skill(&form.name).map(|d| d.name),
-        TraitKind::Advantage => catalog::advantage(&form.name).map(|d| d.name),
-        TraitKind::Drawback => catalog::drawback(&form.name).map(|d| d.name),
-    };
-    let Some(name) = name else {
+    let Some(name) = catalog_name(form.kind, &form.name) else {
         ctx.insert("unknown", form.name.trim());
         return render(&data, "characters/_unknown_trait.html", &ctx);
     };
 
-    let mut trait_data = TraitData::new(form.kind, name);
-    if matches!(form.kind, TraitKind::Power | TraitKind::Skill) {
-        trait_data.aps = 1;
-    }
-    let created = Trait::create(character.id, &trait_data)?;
+    let created = Trait::create(character.id, &new_trait(form.kind, name))?;
     trait_response(&data, ctx, character.id, Some(created.id), units(&req))
 }
 

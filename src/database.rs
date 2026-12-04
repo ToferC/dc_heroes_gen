@@ -21,8 +21,15 @@ lazy_static! {
     };
 }
 
+/// Runs pending migrations while holding a Postgres advisory lock, so app instances (or tests)
+/// starting together do not apply the same migration twice.
 fn run_migration(conn: &mut PgConnection) {
-    conn.run_pending_migrations(MIGRATIONS).unwrap();
+    use diesel::RunQueryDsl;
+    const MIGRATION_LOCK: i64 = 0x4443_4845_524f; // "DCHERO"
+    diesel::sql_query(format!("SELECT pg_advisory_lock({MIGRATION_LOCK})")).execute(conn).expect("Unable to lock migrations");
+    let result = conn.run_pending_migrations(MIGRATIONS).map(|_| ());
+    diesel::sql_query(format!("SELECT pg_advisory_unlock({MIGRATION_LOCK})")).execute(conn).expect("Unable to unlock migrations");
+    result.expect("Unable to run migrations");
 }
 
 pub fn init() {

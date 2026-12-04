@@ -102,7 +102,7 @@ impl CharacterSheet {
                 .map(|row| row.iter().map(|a| StatValue { label: a.label(), aps: attributes.get(*a) }).collect())
                 .collect(),
             initiative: cost::initiative(&build),
-            hero_points: self.character.data.hero_points.unwrap_or_else(|| cost::cost(&build).remaining.max(0)),
+            hero_points: self.hero_points(),
             powers: of(TraitKind::Power).map(|t| ability(t, attributes)).collect(),
             skills: of(TraitKind::Skill).map(|t| ability(t, attributes)).collect(),
             advantages: advantages(&of(TraitKind::Advantage).collect::<Vec<_>>()),
@@ -137,7 +137,7 @@ mod tests {
             ..Default::default()
         });
         CharacterSheet {
-            character: Character { id, owner_id: Uuid::new_v4(), slug: "shadow_lass".into(), data, created_at: now, updated_at: now },
+            character: Character { id, owner_id: Uuid::new_v4(), slug: "shadow_lass".into(), data, created_at: now, updated_at: now, damage: Default::default() },
             traits: vec![
                 t(TraitKind::Power, "Ultra Vision", 10, None, ""),
                 t(TraitKind::Power, "Darkness", 15, None, ""),

@@ -17,6 +17,7 @@ use crate::errors::CustomError;
 use crate::generate_unique_code;
 use crate::rules::catalog::{self, DEFAULT_HERO_POINTS};
 use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostSheet, Pick};
+use crate::rules::condition::{condition, Condition, Track};
 use crate::rules::gadget::{GadgetDesign, RELIABILITY};
 use crate::schema::{characters, gadgets, traits};
 
@@ -181,9 +182,66 @@ pub struct Character {
     pub data: CharacterData,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
+    /// Damage taken in play; kept apart from the design so builder saves never touch it.
+    #[diesel(embed)]
+    pub damage: Damage,
 }
 
+/// Damage taken in play on each Resistance Attribute's track.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable)]
+#[diesel(table_name = characters)]
+pub struct Damage {
+    pub body_damage: i32,
+    pub mind_damage: i32,
+    pub spirit_damage: i32,
+}
+
+impl Damage {
+    pub fn get(&self, track: Track) -> i32 {
+        match track {
+            Track::Body => self.body_damage,
+            Track::Mind => self.mind_damage,
+            Track::Spirit => self.spirit_damage,
+        }
+    }
+}
+
+/// Largest damage recorded on a track.
+pub const MAX_DAMAGE: i32 = 1000;
+
 impl Character {
+    /// Sets damage on one track (0 to MAX_DAMAGE).
+    pub fn set_damage(id: Uuid, track: Track, damage: i32) -> Result<Self, CustomError> {
+        check_range("Damage", damage, MAX_DAMAGE)?;
+        let mut conn = connection()?;
+        let target = diesel::update(characters::table.find(id));
+        let query = match track {
+            Track::Body => target.set(characters::body_damage.eq(damage)).returning(Character::as_returning()).get_result(&mut conn),
+            Track::Mind => target.set(characters::mind_damage.eq(damage)).returning(Character::as_returning()).get_result(&mut conn),
+            Track::Spirit => target.set(characters::spirit_damage.eq(damage)).returning(Character::as_returning()).get_result(&mut conn),
+        };
+        Ok(query?)
+    }
+
+    /// Clears damage on every track.
+    pub fn recover(id: Uuid) -> Result<Self, CustomError> {
+        let mut conn = connection()?;
+        Ok(diesel::update(characters::table.find(id))
+            .set((characters::body_damage.eq(0), characters::mind_damage.eq(0), characters::spirit_damage.eq(0)))
+            .returning(Character::as_returning())
+            .get_result(&mut conn)?)
+    }
+
+    /// Sets the Hero Points available in play.
+    pub fn set_hero_points(id: Uuid, hero_points: i32) -> Result<Self, CustomError> {
+        check_range("Hero Points", hero_points, MAX_HERO_POINTS)?;
+        let mut conn = connection()?;
+        Ok(diesel::update(characters::table.find(id))
+            .set(characters::hero_points.eq(Some(hero_points)))
+            .returning(Character::as_returning())
+            .get_result(&mut conn)?)
+    }
+
     pub fn create(owner_id: Uuid, data: &CharacterData) -> Result<Self, CustomError> {
         data.validate()?;
         let mut conn = connection()?;
@@ -576,6 +634,19 @@ impl CharacterSheet {
         })
     }
 
+    /// BODY, MIND and SPIRIT Current Conditions in play.
+    pub fn conditions(&self) -> Vec<Condition> {
+        let attributes = Attributes::from(&self.character.data.attributes);
+        Track::ALL.iter()
+            .map(|&t| condition(t, attributes.get(t.attribute()), aps(self.character.damage.get(t))))
+            .collect()
+    }
+
+    /// Hero Points available in play: as set, or those left unspent after design.
+    pub fn hero_points(&self) -> i32 {
+        self.character.data.hero_points.unwrap_or_else(|| self.cost().remaining.max(0))
+    }
+
     pub fn build(&self) -> Build {
         let data = &self.character.data;
         let mut build = Build {
@@ -611,7 +682,7 @@ mod tests {
         let now = chrono::Utc::now().naive_utc();
         let id = Uuid::new_v4();
         CharacterSheet {
-            character: Character { id, owner_id: Uuid::new_v4(), slug: "s".into(), data, created_at: now, updated_at: now },
+            character: Character { id, owner_id: Uuid::new_v4(), slug: "s".into(), data, created_at: now, updated_at: now, damage: Damage::default() },
             traits: traits.into_iter()
                 .map(|data| Trait { id: Uuid::new_v4(), character_id: id, data, created_at: now, updated_at: now })
                 .collect(),

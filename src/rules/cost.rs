@@ -15,6 +15,7 @@ use super::catalog::{self, Attribute, TraitDef, Value};
 use super::gadget::{gadget_cost, GadgetDesign};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Attributes {
     pub dex: u32, pub str: u32, pub body: u32,
     pub int: u32, pub will: u32, pub mind: u32,
@@ -74,7 +75,9 @@ pub struct Ability {
     pub kind: AbilityKind,
     pub name: String,
     /// Ignored when linked: APs then equal the Link Attribute.
+    #[serde(default)]
     pub aps: u32,
+    #[serde(default)]
     pub linked: bool,
     /// Bonuses and limitations (Powers only).
     #[serde(default)]
@@ -84,7 +87,9 @@ pub struct Ability {
     pub subskills: Vec<String>,
 }
 
+/// Missing fields default (0, empty, no budget), so partial builds can be quoted.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Build {
     pub budget: u32,
     /// Background, Description and Personality written (0–3).

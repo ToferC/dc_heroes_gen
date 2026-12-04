@@ -10,6 +10,7 @@
 <div class="py-3">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <h1 class="h3 me-auto mb-0">{{ character.name }}</h1>
+        <a class="btn btn-sm btn-outline-success" href="/{{ lang }}/character/{{ character.slug }}/play">{{ fluent(key="play", lang=lang) }}</a>
         <a class="btn btn-sm btn-outline-primary" href="/{{ lang }}/character/{{ character.slug }}">{{ fluent(key="view-sheet", lang=lang) }}</a>
         <form method="post" action="/{{ lang }}/character/{{ character.slug }}/delete"
               onsubmit="return confirm('{{ fluent(key="delete-confirm", lang=lang) }}')">

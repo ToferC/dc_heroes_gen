@@ -291,3 +291,24 @@ bonuses = Bonus
 limitations = Limitations
 fc-change = Variation du coût de facteur
 applies-to = S'applique à
+
+## Play
+play = Jouer
+play-help = Cliquez sur une case pour marquer les dégâts jusqu'à elle (cliquez sur la dernière case marquée pour l'effacer). Les cases en pointillé sont sous 0. Les changements sont enregistrés au fur et à mesure.
+current-condition = État actuel
+damage = dégâts
+damage-boxes = cases de dégâts
+take-damage = Subir des dégâts
+heal = Soigner
+raps = PAR
+raps-taken = PAR de dégâts subis
+recover-all = Récupérer tous les dégâts
+recover-confirm = Effacer tous les dégâts de BODY, MIND et SPIRIT?
+set = Fixer
+set-hero-points = Fixer les points de héros
+status-unharmed = Indemne
+status-hurt = Blessé
+status-down = Hors de combat
+status-down-body = Inconscient
+status-critical = Critique
+status-critical-body = Mort

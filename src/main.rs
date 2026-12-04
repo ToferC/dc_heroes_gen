@@ -63,6 +63,7 @@ async fn main() -> std::io::Result<()> {
         let generated = generate();
 
         App::new()
+            .app_data(web::Data::new(dc_heroes_gen::graphql::schema()))
             .wrap(middleware::Logger::default())
             .configure(handlers::configure_services)
             .app_data(data.clone())
