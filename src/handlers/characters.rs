@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::auth::CurrentUser;
 use crate::errors::CustomError;
-use crate::models::{Json, 
+use crate::models::{Json, Figure, 
     AttributeAps, Character, CharacterData, CharacterSheet, Trait, TraitData, TraitKind,
 };
 use crate::rules::benchmark::{self, Units};
@@ -291,12 +291,15 @@ pub async fn characters_index(
         ctx.insert("public", &summaries(&public, user));
     }
     ctx.insert("search_text", &text);
+    ctx.insert("figures", &Figure::ALL);
     render(&data, "characters/index.html", &ctx)
 }
 
 #[derive(Deserialize)]
 pub struct NewCharacterForm {
     name: String,
+    #[serde(default)]
+    figure: Figure,
 }
 
 #[post("/{lang}/characters")]
@@ -306,7 +309,7 @@ pub async fn create_character(
     form: web::Form<NewCharacterForm>,
 ) -> HandlerResult {
     let lang = path.into_inner();
-    let character = Character::create(user.0.id, &CharacterData::new(&form.name))?;
+    let character = Character::create(user.0.id, &CharacterData { figure: form.figure, ..CharacterData::new(&form.name) })?;
     Ok(HttpResponse::SeeOther()
         .insert_header(("Location", format!("/{lang}/character/{}/edit", character.slug)))
         .finish())
@@ -363,6 +366,7 @@ pub async fn edit_character(
     ctx.insert("catalog", &catalog_options());
     super::gadgets::insert_gadget_choices(&mut ctx);
     ctx.insert("default_budget", &catalog::DEFAULT_HERO_POINTS);
+    ctx.insert("figures", &Figure::ALL);
     render(&data, "characters/builder.html", &ctx)
 }
 

@@ -1,10 +1,38 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="container">
-    <h1>{{ fluent(key="welcome-to", lang=lang) }}</h1>
-    <hr>
-    <p>{{ fluent(key="app-description", lang=lang) }}</p>
-    <a class="btn btn-primary" href="/{{ lang }}/characters">{{ fluent(key="characters", lang=lang) }}</a>
+<style>
+    .heroes-head { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: 1.5rem 0 1rem; }
+    .heroes-head h1 { margin: 0 auto 0 0; font-weight: 800; }
+    .hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, calc(50% - .5rem)), 1fr)); gap: 1rem; }
+    .hero-card {
+        display: block; overflow: hidden; color: inherit; text-decoration: none;
+        background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .9rem;
+        transition: transform .15s, box-shadow .15s;
+    }
+    .hero-card:hover, .hero-card:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
+    .hero-frame { position: relative; aspect-ratio: 3 / 4; }
+    .hero-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .hero-points {
+        position: absolute; top: .5rem; right: .5rem; padding: .2rem .5rem; border-radius: 999px;
+        background: rgba(0, 0, 0, .7); color: #fff; font-weight: 700; font-size: .8rem; font-variant-numeric: tabular-nums;
+    }
+    .hero-body { padding: .7rem .8rem .8rem; }
+    .hero-name { margin: 0; font-size: 1.05rem; font-weight: 800; }
+    .hero-alter, .hero-by { margin: .15rem 0 0; color: var(--bs-secondary-color); font-size: .9rem; }
+    .hero-by { margin-top: .45rem; font-size: .8rem; }
+</style>
+<div class="heroes-head">
+    <h1>{{ fluent(key="heroes", lang=lang) }}</h1>
+    <form method="get" action="/{{ lang }}/characters" role="search">
+        <input class="form-control" type="search" name="q" maxlength="100"
+               placeholder="{{ fluent(key="search-characters-help", lang=lang) }}" aria-label="{{ fluent(key="search-characters", lang=lang) }}">
+    </form>
+    {% if session_user %}<a class="btn btn-primary" href="/{{ lang }}/characters">{{ fluent(key="new-character", lang=lang) }}</a>{% endif %}
 </div>
+{% if heroes %}
+<div class="hero-grid">{% include "_hero_cards.html" %}</div>
+{% else %}
+<p class="text-body-secondary">{{ fluent(key="no-heroes", lang=lang) }}</p>
+{% endif %}
 {% endblock content %}

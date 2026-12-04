@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" aria-hidden="true">
+  <defs>
+    <filter id="rim" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="-1.5" stdDeviation=".6" flood-color="#7fc4b8" flood-opacity=".85"/>
+    </filter>
+  </defs>
+  <path d="M120 176 L180 176 L226 240 L248 400 L52 400 L74 240 Z" fill="#1b3537" stroke="#1b3537" filter="url(#rim)"/>
+  <g fill="#040607" stroke="#040607" stroke-width="1.5" stroke-linejoin="round" filter="url(#rim)">
+    <path d="M150 90 L128 97 L121 117 L121 147 L117 178 L108 209 L119 204 L121 222 L130 196 L135 169 L165 169 L170 193 L181 220 L183 202 L192 209 L181 176 L179 147 L179 117 L172 97 Z"/>
+    <path d="M135 108 L143 98 L156 95 L165 101 L168 112 L168 123 L167 136 L161 149 L154 156 L146 156 L139 149 L133 136 L132 123 L132 112 Z"/>
+    <path d="M143 140 L157 140 L160 176 L140 176 Z"/>
+    <path d="M141 168 L118 174 L104 190 L106 222 L125 292 L112 366 L116 400 L184 400 L188 366 L175 292 L194 222 L196 190 L182 174 L159 168 Z"/>
+    <path d="M106 180 L93 198 L90 262 L92 332 L95 400 L111 400 L110 332 L110 262 L112 214 Z"/>
+    <path d="M194 180 L207 198 L210 262 L208 332 L205 400 L189 400 L190 332 L190 262 L188 214 Z"/>
+  </g>
+</svg>

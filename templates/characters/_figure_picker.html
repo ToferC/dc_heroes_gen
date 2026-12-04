@@ -1,0 +1,10 @@
+{#- Radio thumbnails for the default art, with `figure` the one chosen. -#}
+<fieldset class="figure-picker">
+    <legend class="form-label fs-6">{{ fluent(key="figure", lang=lang) }}</legend>
+    {% for f in figures %}
+    <input class="btn-check" type="radio" name="figure" id="figure-{{ f }}" value="{{ f }}"{% if f == figure %} checked{% endif %}>
+    <label class="figure-art figure-{{ f }}" for="figure-{{ f }}" title="{{ fluent(key="figure-" ~ f, lang=lang) }}">
+        <span class="visually-hidden">{{ fluent(key="figure-" ~ f, lang=lang) }}</span>
+    </label>
+    {% endfor %}
+</fieldset>

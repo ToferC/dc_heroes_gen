@@ -10,6 +10,7 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(crate::graphql::graphiql)
         // base
         .service(index)
+        .service(heroes)
         .service(about)
         .service(raw_index)
         .service(toggle_language)

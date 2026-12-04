@@ -317,3 +317,14 @@ code-failed = That code is wrong or has expired. Check it, or request another co
 password-too-short = Passwords need at least 12 characters.
 profile-failed = That user name or email is invalid or already taken.
 delete-failed = That isn't the user name. Type it exactly to delete the account.
+
+# Home page hero grid and default art
+heroes = Heroes
+new-character = New character
+no-heroes = No public heroes yet.
+by = by
+figure = Default figure
+figure-slight_male = Slight male
+figure-slight_female = Slight female
+figure-muscular_male = Muscular male
+figure-muscular_female = Muscular female

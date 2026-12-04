@@ -51,10 +51,13 @@
         {% else %}<p class="text-body-secondary">{{ fluent(key="no-results", lang=lang) }}</p>{% endif %}
     {% else %}
         {% if session_user %}
-        <form class="input-group my-3" method="post" action="/{{ lang }}/characters" style="max-width: 32rem">
-            <input class="form-control" name="name" required maxlength="128"
-                   placeholder="{{ fluent(key="character-name", lang=lang) }}" aria-label="{{ fluent(key="character-name", lang=lang) }}">
-            <button class="btn btn-primary">{{ fluent(key="create-character", lang=lang) }}</button>
+        <form class="my-3" method="post" action="/{{ lang }}/characters" style="max-width: 32rem">
+            {% set figure = "muscular_male" %}{% include "characters/_figure_picker.html" %}
+            <div class="input-group mt-2">
+                <input class="form-control" name="name" required maxlength="128"
+                       placeholder="{{ fluent(key="character-name", lang=lang) }}" aria-label="{{ fluent(key="character-name", lang=lang) }}">
+                <button class="btn btn-primary">{{ fluent(key="create-character", lang=lang) }}</button>
+            </div>
         </form>
 
         <h2 class="h5 mt-4">{{ fluent(key="my-characters", lang=lang) }}</h2>

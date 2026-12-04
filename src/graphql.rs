@@ -18,7 +18,7 @@ use crate::auth::CurrentUser;
 use crate::errors::CustomError;
 use crate::handlers::characters::{catalog_name, new_trait};
 use crate::handlers::modifiers::to_pick;
-use crate::models::{
+use crate::models::{Figure, 
     Character, CharacterData, CharacterGadget, CharacterSheet, Json as DbJson, Trait, TraitData, TraitKind,
     User, MAX_DAMAGE, MAX_HERO_POINTS,
 };
@@ -363,6 +363,10 @@ impl CharacterObject {
     async fn image_url(&self) -> Option<&str> {
         self.0.character.data.image_url.as_deref()
     }
+    /// The default art shown when there is no image.
+    async fn figure(&self) -> Figure {
+        self.0.character.data.figure
+    }
     async fn public(&self) -> bool {
         self.0.character.data.public
     }
@@ -662,6 +666,7 @@ struct CharacterInput {
     description: Option<String>,
     personality: Option<String>,
     image_url: Option<String>,
+    figure: Option<Figure>,
     public: Option<bool>,
     budget: Option<i32>,
     wealth: Option<i32>,
@@ -705,6 +710,7 @@ fn apply_character(data: &mut CharacterData, input: CharacterInput) {
     if let Some(url) = input.image_url {
         data.image_url = Some(url);
     }
+    data.figure = input.figure.unwrap_or(data.figure);
     data.public = input.public.unwrap_or(data.public);
     data.budget = input.budget.unwrap_or(data.budget);
     data.wealth = input.wealth.unwrap_or(data.wealth);
