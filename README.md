@@ -20,7 +20,8 @@ into a classic stat block you can read on any screen or paste into a forum post.
   meanings of AP values (e.g. *Flight 10: 1.5 km per phase, 1,500 km in an hour*), and a
   **Copy stat block** button for plain text.
 - **Play mode** — track damage on BODY, MIND and SPIRIT with clickable boxes (down to minus
-  the Attribute, with Unconscious/Dead and similar status), and spend or gain Hero Points.
+  the Attribute, with Unconscious/Dead and similar status), and spend or gain Hero Points, in
+  a column beside the character sheet that stays in view as you scroll.
 - **GraphQL API** — the catalog, characters, stat blocks, cost quotes, and every builder and
   play action, with the same validation and permissions as the web app.
 - **Sharing** — anyone can browse and search public characters; only a character's creator

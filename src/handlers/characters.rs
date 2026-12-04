@@ -325,7 +325,13 @@ pub async fn view_character(
     let sheet = visible_sheet(user.as_ref(), &slug)?;
     insert_sheet(&mut ctx, &sheet, false, units(&req));
     insert_budget(&mut ctx, &sheet.cost(), false);
-    ctx.insert("can_edit", &is_owner(user.as_ref(), &sheet.character));
+    let can_edit = is_owner(user.as_ref(), &sheet.character);
+    let playing = can_edit && req.query_string().split('&').any(|p| p == "play" || p.starts_with("play="));
+    if playing {
+        super::play::insert_play(&mut ctx, &sheet);
+    }
+    ctx.insert("can_edit", &can_edit);
+    ctx.insert("playing", &playing);
     ctx.insert("signed_in", &user.is_some());
     ctx.insert("stat_block", &sheet.stat_block());
     render(&data, "characters/view.html", &ctx)
