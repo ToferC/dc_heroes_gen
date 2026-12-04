@@ -95,7 +95,8 @@ pub const APP_NAME: &str = "DC Heroes Character Generator";
 #[derive(Clone, Debug)]
 pub struct AppData {
     pub tmpl: Tera,
-    pub mailer: models::Mailer,
+    /// Email sign-in, registration and password reset are only offered with a mailer.
+    pub mailer: Option<models::Mailer>,
     /// Sign in with Google, when configured.
     pub google: Option<handlers::GoogleConfig>,
 }

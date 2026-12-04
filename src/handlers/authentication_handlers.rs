@@ -1,7 +1,11 @@
 //! Accounts: registering, verifying the email address, signing in and out, and resetting a
 //! forgotten password. A page opened with `?failed` shows its error message.
+//!
+//! Everything but the log in page and log out needs email, so without a mailer those routes
+//! do not exist and accounts come from Google sign-in alone.
 
 use actix_identity::Identity;
+use actix_web::guard::GuardContext;
 use actix_web::{get, post, web, HttpMessage, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use tera::Context;
@@ -39,6 +43,11 @@ pub struct PasswordForm {
     password: String,
 }
 
+/// Route guard: true when the app can send email.
+pub fn email_on(ctx: &GuardContext) -> bool {
+    ctx.app_data::<web::Data<AppData>>().is_some_and(|data| data.mailer.is_some())
+}
+
 pub(super) fn redirect(location: String) -> HttpResponse {
     HttpResponse::Found().append_header(("Location", location)).finish()
 }
@@ -60,19 +69,21 @@ fn page(
     let (mut ctx, ..) = generate_basic_context(id, lang, req.uri().path());
     ctx.insert("failed", &(req.query_string() == "failed"));
     ctx.insert("google_sign_in", &data.google.is_some());
+    ctx.insert("email_sign_in", &data.mailer.is_some());
     add(&mut ctx);
     render(data, &format!("authentication/{template}.html"), &ctx)
 }
 
-/// Renders an email with links to the app and sends it. A failure is logged and the user can
-/// ask for another email, so it does not stop the request.
+/// Renders an email with links to the app and sends it, if email is on. A failure is logged
+/// and the user can ask for another email, so it does not stop the request.
 async fn send_email(data: &AppData, req: &HttpRequest, lang: &str, user: &User, subject: &str, template: &str, add: impl FnOnce(&mut Context)) {
+    let Some(mailer) = &data.mailer else { return };
     let (mut ctx, ..) = generate_email_context(user.slug.clone(), user.role, lang, req.uri().path());
-    ctx.insert("application_url", &data.mailer.app_url);
+    ctx.insert("application_url", &mailer.app_url);
     ctx.insert("user", user);
     add(&mut ctx);
     let sent = match data.tmpl.render(template, &ctx) {
-        Ok(html) => data.mailer.send(&user.email, &format!("{subject} - {APP_NAME}"), &html).await,
+        Ok(html) => mailer.send(&user.email, &format!("{subject} - {APP_NAME}"), &html).await,
         Err(err) => Err(err.into()),
     };
     if let Err(err) = sent {
@@ -94,7 +105,7 @@ pub async fn login_handler(path: web::Path<String>, data: web::Data<AppData>, re
     page(&data, &req, id, &path, "log_in", |_| {})
 }
 
-#[post("/{lang}/log_in")]
+#[post("/{lang}/log_in", guard = "email_on")]
 pub async fn login_form_input(path: web::Path<String>, req: HttpRequest, form: web::Form<LoginForm>) -> HandlerResult {
     let lang = path.into_inner();
     let user = User::find_from_email(&form.email).ok().filter(|u| verify(u, form.password.trim()));
@@ -107,17 +118,17 @@ pub async fn login_form_input(path: web::Path<String>, req: HttpRequest, form: w
     })
 }
 
-#[get("/{lang}/register")]
+#[get("/{lang}/register", guard = "email_on")]
 pub async fn register_handler(path: web::Path<String>, data: web::Data<AppData>, req: HttpRequest, id: Option<Identity>) -> HandlerResult {
     page(&data, &req, id, &path, "register", |_| {})
 }
 
-#[get("/{lang}/registration_error")]
+#[get("/{lang}/registration_error", guard = "email_on")]
 pub async fn registration_error(path: web::Path<String>, data: web::Data<AppData>, req: HttpRequest, id: Option<Identity>) -> HandlerResult {
     page(&data, &req, id, &path, "registration_error", |_| {})
 }
 
-#[post("/{lang}/register")]
+#[post("/{lang}/register", guard = "email_on")]
 pub async fn register_form_input(
     path: web::Path<String>,
     data: web::Data<AppData>,
@@ -142,7 +153,7 @@ pub async fn register_form_input(
     Ok(redirect(format!("/{lang}/email_verification")))
 }
 
-#[get("/{lang}/email_verification")]
+#[get("/{lang}/email_verification", guard = "email_on")]
 pub async fn email_verification(
     path: web::Path<String>,
     data: web::Data<AppData>,
@@ -157,7 +168,7 @@ pub async fn email_verification(
     page(&data, &req, id, &lang, "email_verification", |ctx| ctx.insert("user", &user.0))
 }
 
-#[get("/{lang}/resend_email_verification")]
+#[get("/{lang}/resend_email_verification", guard = "email_on")]
 pub async fn resend_email_verification(
     path: web::Path<String>,
     data: web::Data<AppData>,
@@ -169,7 +180,7 @@ pub async fn resend_email_verification(
     Ok(redirect(format!("/{lang}/email_verification")))
 }
 
-#[post("/{lang}/verify_code")]
+#[post("/{lang}/verify_code", guard = "email_on")]
 pub async fn verify_code(path: web::Path<String>, form: web::Form<VerifyForm>, user: CurrentUser) -> HandlerResult {
     let lang = path.into_inner();
     let user = user.0;
@@ -188,14 +199,14 @@ pub async fn logout(path: web::Path<String>, id: Option<Identity>) -> HttpRespon
     redirect(format!("/{}", path.into_inner()))
 }
 
-#[get("/{lang}/request_password_reset")]
+#[get("/{lang}/request_password_reset", guard = "email_on")]
 pub async fn request_password_reset(path: web::Path<String>, data: web::Data<AppData>, req: HttpRequest, id: Option<Identity>) -> HandlerResult {
     page(&data, &req, id, &path, "request_password_reset", |_| {})
 }
 
 /// Emails a reset link if the address has an account. The reply is the same either way, so
 /// it does not reveal who has an account.
-#[post("/{lang}/request_password_reset")]
+#[post("/{lang}/request_password_reset", guard = "email_on")]
 pub async fn request_password_reset_post(
     path: web::Path<String>,
     data: web::Data<AppData>,
@@ -217,7 +228,7 @@ pub async fn request_password_reset_post(
     redirect(format!("/{lang}/password_email_sent"))
 }
 
-#[get("/{lang}/password_email_sent")]
+#[get("/{lang}/password_email_sent", guard = "email_on")]
 pub async fn password_email_sent(path: web::Path<String>, data: web::Data<AppData>, req: HttpRequest, id: Option<Identity>) -> HandlerResult {
     page(&data, &req, id, &path, "password_email_sent", |_| {})
 }
@@ -230,7 +241,7 @@ fn reset_account(token: &str) -> Result<Option<(PasswordResetToken, User)>, Cust
     }
 }
 
-#[get("/{lang}/password_reset/{token}")]
+#[get("/{lang}/password_reset/{token}", guard = "email_on")]
 pub async fn password_reset(
     path: web::Path<(String, String)>,
     data: web::Data<AppData>,
@@ -248,7 +259,7 @@ pub async fn password_reset(
 }
 
 /// Sets the new password, uses up the token and signs the user in.
-#[post("/{lang}/password_reset/{token}")]
+#[post("/{lang}/password_reset/{token}", guard = "email_on")]
 pub async fn password_reset_post(path: web::Path<(String, String)>, req: HttpRequest, form: web::Form<PasswordForm>) -> HandlerResult {
     let (lang, token) = path.into_inner();
     let Some((reset, user)) = reset_account(&token)? else {
