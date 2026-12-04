@@ -84,10 +84,6 @@
         <div class="me-auto">
             <h1 class="mb-0">{{ character.name }}</h1>
             {% if character.alter_ego %}<p class="identity mb-0">{{ character.alter_ego }}</p>{% endif %}
-            <p class="small text-body-secondary mb-0">
-                {{ fluent(key="created", lang=lang) }} {{ character.created_at | date(format="%Y-%m-%d") }} ·
-                {{ fluent(key="updated", lang=lang) }} {{ character.updated_at | date(format="%Y-%m-%d") }}
-            </p>
         </div>
         <button type="button" class="btn btn-sm btn-outline-secondary" id="copy-stat-block"
                 data-copied="{{ fluent(key="copied", lang=lang) }}">{{ fluent(key="copy-stat-block", lang=lang) }}</button>
