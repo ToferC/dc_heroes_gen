@@ -14,6 +14,7 @@
         <br>
         <h1>{{ fluent(key="delete-user", lang=lang )}} {{ user.user_name }}</h1>
         <p>{{ fluent(key="delete-user-explain", lang=lang )}}</p>
+        {% if failed %}<div class="alert alert-danger" role="alert">{{ fluent(key="delete-failed", lang=lang) }}</div>{% endif %}
 
             <p>{{ user.user_name }}</p>
 
@@ -32,14 +33,11 @@
                 <br>
         
                 <button 
-                    class="btn g-recaptcha btn-danger" 
-                    data-sitekey="6LfAltkZAAAAAN7rJGBvRUPm36M1aiL7q2a8SznA" 
-                    data-callback='onSubmit' 
-                    data-action='submit'
+                    class="btn btn-danger" 
                     type=submit
                     >{{ fluent(key="delete-button", lang=lang )}}</button>
 
-                <button class="btn btn-dark" href="/{{ lang }}/user_index">{{ fluent(key="return-button", lang=lang )}}</button>
+                <a class="btn btn-dark" href="/{{ lang }}/user/{{ user.slug }}">{{ fluent(key="return-button", lang=lang )}}</a>
             
             </form>
 
@@ -47,13 +45,4 @@
 {% endblock content %}
 
 {% block scripts %}
-<script>
-
-    window.onSubmit = onSubmit;
-
-    function onSubmit(token) {
-    document.getElementById("deleteForm").submit();
-    };
-
-</script>
 {% endblock scripts %}

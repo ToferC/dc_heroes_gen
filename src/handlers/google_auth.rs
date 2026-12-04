@@ -37,14 +37,17 @@ pub struct GoogleConfig {
 }
 
 impl GoogleConfig {
-    /// `None` (sign-in with Google disabled) unless all three variables are set.
+    /// `None` (sign-in with Google disabled) unless all three variables are set; the log
+    /// says which are missing, since the only other sign is a missing button.
     pub fn from_env() -> Option<Self> {
-        Some(GoogleConfig {
-            client_id: env::var("GOOGLE_CLIENT_ID").ok()?,
-            client_secret: env::var("GOOGLE_CLIENT_SECRET").ok()?,
-            redirect_url: env::var("GOOGLE_REDIRECT_URL").ok()?,
-            issuer_url: GOOGLE_ISSUER.to_owned(),
-        })
+        const VARS: [&str; 3] = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URL"];
+        let values = VARS.map(|name| env::var(name).ok().filter(|v| !v.trim().is_empty()));
+        if let [Some(client_id), Some(client_secret), Some(redirect_url)] = values {
+            return Some(GoogleConfig { client_id, client_secret, redirect_url, issuer_url: GOOGLE_ISSUER.to_owned() });
+        }
+        let missing: Vec<_> = VARS.iter().zip(&values).filter(|(_, v)| v.is_none()).map(|(name, _)| *name).collect();
+        eprintln!("Sign in with Google is off: set {}", missing.join(", "));
+        None
     }
 }
 

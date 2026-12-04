@@ -42,13 +42,15 @@ async fn main() -> std::io::Result<()> {
 
     let mailer = dc_heroes_gen::models::Mailer::from_env();
 
+    let google = handlers::GoogleConfig::from_env();
+
     println!("Serving {} on {}:{}", APP_NAME, &host, &port);
 
     HttpServer::new(move || {
         let data = web::Data::new(AppData {
             tmpl: templates(),
             mailer: mailer.clone(),
-            google: handlers::GoogleConfig::from_env(),
+            google: google.clone(),
         });
 
         let generated = generate();
@@ -56,6 +58,8 @@ async fn main() -> std::io::Result<()> {
         App::new()
             .app_data(web::Data::new(dc_heroes_gen::graphql::schema()))
             .wrap(middleware::Logger::default())
+            // Production runs behind HTTPS; send anyone arriving over HTTP there.
+            .wrap(middleware::Condition::new(environment == "production", middleware::from_fn(dc_heroes_gen::redirect_to_https)))
             .configure(handlers::configure_services)
             .app_data(data.clone())
             .service(actix_web_static_files::ResourceFiles::new(

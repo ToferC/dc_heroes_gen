@@ -16,6 +16,7 @@
         <p>{{ fluent(key="login-need-explanation", lang=lang )}}</p>
 
 
+        {% if failed %}<div class="alert alert-danger" role="alert">{{ fluent(key="login-failed", lang=lang) }}</div>{% endif %}
         <form name="LoginForm" id="loginForm" action=/{{ lang }}/log_in method=POST>
         
         <label>
@@ -40,10 +41,7 @@
         <br>
 
         <button 
-            class="btn g-recaptcha btn-dark" 
-            data-sitekey="6LfAltkZAAAAAN7rJGBvRUPm36M1aiL7q2a8SznA" 
-            data-callback='onSubmit' 
-            data-action='submit'
+            class="btn btn-dark" 
             type=submit
             >{{ fluent(key="login", lang=lang )}}</button>
             <br><br>
@@ -65,13 +63,4 @@
 {% endblock content %}
 
 {% block scripts %}
-<script>
-
-    window.onSubmit = onSubmit;
-
-    function onSubmit(token) {
-     document.getElementById("loginForm").submit();
-   };
-
-</script>
 {% endblock scripts %}

@@ -6,7 +6,10 @@ use inflector::Inflector;
 use serde::Deserialize;
 
 use crate::{AppData, extract_identity_data, generate_basic_context};
-use crate::models::{User, UserRole};
+use crate::auth::CurrentUser;
+use crate::models::{normalize_email, User, UserRole};
+use super::authentication_handlers::{redirect, send_verification};
+use super::characters::{render, HandlerResult};
 use crate::handlers::DeleteForm;
 use crate::errors::CustomError;
 
@@ -104,125 +107,62 @@ pub async fn user_page_handler(
     }
 }
 
+/// The account at `slug`, if it is the user's own or the user is an admin.
+fn editable(current: &User, slug: &str) -> Result<User, CustomError> {
+    if current.slug != slug && current.role != UserRole::Admin {
+        return Err(CustomError::new(406, "Not authorized".to_owned()));
+    }
+    User::get_from_slug(&slug.to_owned())
+}
+
 #[get("/{lang}/edit_user/{slug}")]
 pub async fn edit_user(
     data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    
-    req:HttpRequest,
-    id: Identity,
-) -> impl Responder {
-
+    req: HttpRequest,
+    id: Option<Identity>,
+    current: CurrentUser,
+) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    
-    let (mut ctx, session_user, role, _lang) = generate_basic_context(Some(id), &lang, req.uri().path());
-
-    let user = User::get_from_slug(&slug);
-
-    match user {
-        Ok(user) => {
-
-            if &user.slug != &session_user && role != UserRole::Admin {
-                let err = CustomError::new(
-                    406,
-                    "Not authorized".to_string(),
-                );
-                println!("{}", &err);
-                return err.error_response()
-            };
-
-            ctx.insert("user", &user);
-        
-            let rendered = data.tmpl.render("users/edit_user.html", &ctx).unwrap();
-            return HttpResponse::Ok().body(rendered)
-        },
-        Err(err) => {
-            println!("{}", &err);
-            return err.error_response()
-        },
-    };
+    let user = editable(&current.0, &slug)?;
+    let (mut ctx, ..) = generate_basic_context(id, &lang, req.uri().path());
+    ctx.insert("user", &user);
+    ctx.insert("failed", &(req.query_string() == "failed"));
+    render(&data, "users/edit_user.html", &ctx)
 }
 
-#[post("/{lang}/edit_user_post/{slug}")]
+/// Saves a new user name or email. A changed email is sent a verification code; on their
+/// own account, the user is signed in under the new name and asked for the code.
+#[post("/{lang}/edit_user/{slug}")]
 pub async fn edit_user_post(
-    _data: web::Data<AppData>,
+    data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    req: HttpRequest, 
+    req: HttpRequest,
     form: web::Form<UserForm>,
-    id: Identity,
-) -> impl Responder {
-
+    current: CurrentUser,
+) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-
-    let (session_user, role, _id) = extract_identity_data(Some(id));
-
-    if form.email.is_empty() || 
-    form.user_name.is_empty() ||
-    &session_user != &slug ||
-    role != UserRole::Admin {
-        // validate form has data or and permissions exist
-        return HttpResponse::Found().append_header(("Location", format!("/{}/edit_user/{}", &lang, &slug))).finish()
+    let user = editable(&current.0, &slug)?;
+    let own = user.id == current.0.id;
+    let email_changed = normalize_email(&form.email) != user.email;
+    let user = match User::update_profile(user, &form.user_name, &form.email) {
+        Ok(user) => user,
+        // Invalid, or the name or email is taken.
+        Err(err) if matches!(err.error_status_code, 400 | 409) => {
+            return Ok(redirect(format!("/{lang}/edit_user/{slug}?failed")));
+        }
+        Err(err) => return Err(err),
     };
-
-    // update user
-    let user = User::get_from_slug(&slug);
-
-    match user {
-        Ok(mut user) => {
-
-            let mut email_changed = false;
-            let mut user_name_changed = false;
-
-            // update user email
-            if &form.email.to_lowercase().trim() != &user.email {
-                user.email = form.email.to_lowercase().trim().to_owned();
-                user.validated = false;
-                email_changed = true;
-
-                // Update any user created objects here
-            };
-
-            if &form.user_name.trim() != &user.user_name {
-                user.user_name = form.user_name.trim().to_owned();
-                user.slug = user.user_name.clone().to_snake_case();
-                
-                //id.logout();
-                actix_identity::Identity::login(&req.extensions(), user.slug.to_owned()).unwrap();
-                
-                user_name_changed = true;
-            };
-
-            if email_changed || user_name_changed {
-                // changes registered, update user
-                let user_update = User::update(user);
-
-                match user_update {
-                    Ok(user) => {
-                        println!("User {} updated", &user.user_name);
-        
-                        if email_changed {
-                            // validate email
-                            return HttpResponse::Found().append_header(("Location", "/email_verification")).finish()
-                        } else {
-                            // return to user page
-                            return HttpResponse::Found().append_header(("Location", format!("/{}/user/{}", &lang, &user.slug))).finish()
-                        }
-                    },
-                    Err(err) => {
-                        println!("{}", err);
-                        return err.error_response()
-                    },
-                };
-            } else {
-                // no change
-                return HttpResponse::Found().append_header(("Location", format!("/{}/user/{}", &lang, &user.slug))).finish()
-            };
-        },
-        Err(err) => {
-            println!("Error - {}", err);
-            return err.error_response()
-        },
-    };
+    if own {
+        Identity::login(&req.extensions(), user.slug.clone()).map_err(|err| CustomError::new(500, err.to_string()))?;
+    }
+    if email_changed {
+        send_verification(&data, &req, &lang, &user).await?;
+    }
+    Ok(redirect(match own && email_changed {
+        true => format!("/{lang}/email_verification"),
+        false => format!("/{lang}/user/{}", user.slug),
+    }))
 }
 
 #[get("/{lang}/admin_edit_user/{slug}")]
@@ -351,102 +291,37 @@ pub async fn admin_edit_user_post(
 pub async fn delete_user_handler(
     path: web::Path<(String, String)>,
     data: web::Data<AppData>,
-    
     req: HttpRequest,
     id: Option<Identity>,
-) -> impl Responder {
-
+    current: CurrentUser,
+) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-
-    if let Some(id) = id {
-
-        let (mut ctx, session_user, role, _lang) = generate_basic_context(Some(id), &lang, req.uri().path());
-        
-        if role != UserRole::Admin || &session_user == &slug {
-            println!("User not admin");
-            HttpResponse::Found().append_header(("Location", "/")).finish()
-        } else {
-    
-            let user = User::get_from_slug(&slug);
-            
-            match user {
-                Ok(u) => {
-    
-                    ctx.insert("user", &u);
-    
-                    // Handle User Delete for Objects created by user
-                
-                    let rendered = data.tmpl.render("users/delete_user.html", &ctx).unwrap();
-                    return HttpResponse::Ok().body(rendered)
-                },
-                Err(err) => {
-                    // no user returned for ID
-                    println!("{}", err);
-                    return err.error_response()
-                },
-            }
-        }
-    } else {
-        // Redirect to Login
-        return HttpResponse::Found().append_header(("Location", format!("/{}/log_in", &lang))).finish()
-    }
+    let user = editable(&current.0, &slug)?;
+    let (mut ctx, ..) = generate_basic_context(id, &lang, req.uri().path());
+    ctx.insert("user", &user);
+    ctx.insert("failed", &(req.query_string() == "failed"));
+    render(&data, "users/delete_user.html", &ctx)
 }
 
+/// Deletes the account, with its characters, once its user name is typed to confirm.
+/// Users delete their own account and are signed out; admins delete others'.
 #[post("/{lang}/delete_user/{slug}")]
 pub async fn delete_user(
     path: web::Path<(String, String)>,
-    _data: web::Data<AppData>,
-    _req: HttpRequest,
-    id: Option<Identity>,
+    id: Identity,
+    current: CurrentUser,
     form: web::Form<DeleteForm>,
-) -> impl Responder {
-
+) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-
-    if let Some(id) = id {
-
-        let (session_user, role, id) = extract_identity_data(Some(id));
-        
-        if session_user.to_lowercase() != slug.to_lowercase() && role != UserRole::Admin {
-            let err = CustomError::new(
-                406,
-                "Not authorized".to_string(),
-            );
-            println!("{}", &err);
-            return err.error_response()
-        } else {
-    
-            let user = User::get_from_slug(&slug);
-            
-            match user {
-                Ok(u) => {
-                    if form.verify.trim().to_string() == u.user_name {
-                        println!("User matches verify string - deleting");
-                        // forget id if delete target is user
-                        if session_user == u.slug {
-                            id.unwrap().logout();
-                        };
-    
-                        // Transfer User Created Objects to Global or Admin Account
-    
-                        // delete user
-                        User::delete(u.id).expect("Unable to delete user");
-                        return HttpResponse::Found().append_header(("Location", format!("/{}/user_index", &lang))).finish()
-                    } else {
-                        println!("User does not match verify string - return to delete page");
-                        return HttpResponse::Found().append_header(("Location", format!("/{}/delete_user/{}", &lang, u.id))).finish()
-                    };
-                },
-                Err(err) => {
-                    // no user returned for ID
-                    println!("{}", err);
-                    return err.error_response()
-                },
-            }
-        }
-    } else {
-        // Redirect to Login
-        return HttpResponse::Found().append_header(("Location", format!("/{}/log_in", &lang))).finish()
+    let user = editable(&current.0, &slug)?;
+    if form.verify.trim() != user.user_name {
+        return Ok(redirect(format!("/{lang}/delete_user/{slug}?failed")));
     }
-
+    User::delete(user.id)?;
+    Ok(if user.id == current.0.id {
+        id.logout();
+        redirect(format!("/{lang}"))
+    } else {
+        redirect(format!("/{lang}/user_index"))
+    })
 }

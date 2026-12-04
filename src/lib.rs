@@ -49,6 +49,45 @@ pub fn session_middleware(
         .build()
 }
 
+/// Sends plain-HTTP requests to the same address over HTTPS. Behind Heroku's router (or any
+/// TLS-terminating proxy) the app itself only sees HTTP, so `X-Forwarded-Proto` says what the
+/// browser used. 308 keeps the method, so a form posted over HTTP is posted again.
+pub async fn redirect_to_https(
+    req: actix_web::dev::ServiceRequest,
+    next: actix_web::middleware::Next<impl actix_web::body::MessageBody + 'static>,
+) -> Result<actix_web::dev::ServiceResponse<impl actix_web::body::MessageBody>, actix_web::Error> {
+    if req.headers().get("x-forwarded-proto").is_some_and(|proto| proto == "http") {
+        let host = req.connection_info().host().to_owned();
+        let path = req.uri().path_and_query().map_or("/", |p| p.as_str()).to_owned();
+        let response = actix_web::HttpResponse::PermanentRedirect()
+            .insert_header((actix_web::http::header::LOCATION, format!("https://{host}{path}")))
+            .finish();
+        return Ok(req.into_response(response).map_into_right_body());
+    }
+    next.call(req).await.map(actix_web::dev::ServiceResponse::map_into_left_body)
+}
+
+#[cfg(test)]
+mod https_tests {
+    use actix_web::{middleware::from_fn, test, web, App, HttpResponse};
+
+    #[actix_web::test]
+    async fn redirects_only_plain_http_requests() {
+        let app = test::init_service(
+            App::new().wrap(from_fn(super::redirect_to_https)).route("/{tail:.*}", web::to(HttpResponse::Ok)),
+        ).await;
+        let get = |proto: Option<&str>| {
+            let req = test::TestRequest::get().uri("/en/character/x?play").insert_header(("host", "heroes.example.com"));
+            match proto { Some(p) => req.insert_header(("x-forwarded-proto", p)), None => req }.to_request()
+        };
+        let res = test::call_service(&app, get(Some("http"))).await;
+        assert_eq!(res.status(), 308);
+        assert_eq!(res.headers().get("location").unwrap(), "https://heroes.example.com/en/character/x?play");
+        assert_eq!(test::call_service(&app, get(Some("https"))).await.status(), 200);
+        assert_eq!(test::call_service(&app, get(None)).await.status(), 200, "local runs have no proxy header");
+    }
+}
+
 extern crate diesel_migrations;
 
 pub const APP_NAME: &str = "DC Heroes Character Generator";
