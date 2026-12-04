@@ -68,7 +68,7 @@ Set in `.env` (or the environment). The app refuses to start without the require
 | `EMAIL_FROM` | yes | Sender address for those emails; it must be a verified Single Sender or on an authenticated domain in SendGrid (Settings → Sender Authentication), or SendGrid rejects the email |
 | `APP_URL` | no | Public address used in email links, e.g. `https://your-app.herokuapp.com`; default `http://localhost:8080` |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | Admin account created on first start (password 12+ characters) |
-| `ENVIRONMENT` | no | `production` marks the session cookie Secure (HTTPS only). Anything else also creates a demo user whose password is in the source code, so never deploy publicly without `production` |
+| `ENVIRONMENT` | no | `production` marks the session cookie Secure (HTTPS only) and redirects requests a proxy marks as HTTP (`X-Forwarded-Proto: http`, as on Heroku) to HTTPS. Anything else also creates a demo user whose password is in the source code, so never deploy publicly without `production` |
 | `HOST`, `PORT` | no | Listening address; default `127.0.0.1:8080`, or all interfaces (`0.0.0.0`) when the platform sets `PORT`, as Heroku does |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Docker only | Database credentials for Docker Compose; use a URL-safe password |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | no | Enable Sign in with Google; without all three the button is hidden |

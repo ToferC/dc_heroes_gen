@@ -56,6 +56,8 @@ async fn main() -> std::io::Result<()> {
         App::new()
             .app_data(web::Data::new(dc_heroes_gen::graphql::schema()))
             .wrap(middleware::Logger::default())
+            // Production runs behind HTTPS; send anyone arriving over HTTP there.
+            .wrap(middleware::Condition::new(environment == "production", middleware::from_fn(dc_heroes_gen::redirect_to_https)))
             .configure(handlers::configure_services)
             .app_data(data.clone())
             .service(actix_web_static_files::ResourceFiles::new(
