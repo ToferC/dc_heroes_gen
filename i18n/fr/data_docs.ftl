@@ -42,7 +42,7 @@ why-register = You need to register an account to create and manage documents.
 register-email-helper = Enter the email address you want to use to log in.
 user-name = User name
 user-name-placeholder = Firstname Lastname
-user-name-helper = The name you'd like to be called when using Data Docs.
+user-name-helper = Le nom sous lequel vous souhaitez apparaître.
 email-coming-notice = After registering you will receive a code by email to verify your email address. Check your email and then enter the code on the next page.
 
 ## Registration Error
@@ -315,3 +315,4 @@ status-critical-body = Mort
 login-failed = Ce courriel et ce mot de passe ne correspondent à aucun compte.
 code-failed = Ce code est erroné ou a expiré. Vérifiez-le ou demandez un autre code.
 password-too-short = Le mot de passe doit comporter au moins 12 caractères.
+profile-failed = Ce nom d'utilisateur ou ce courriel est invalide ou déjà utilisé.

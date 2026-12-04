@@ -42,7 +42,7 @@ why-register = You need to register an account to create and manage documents.
 register-email-helper = Enter the email address you want to use to log in.
 user-name = User name
 user-name-placeholder = Firstname Lastname
-user-name-helper = The name you'd like to be called when using Data Docs.
+user-name-helper = The name you'd like to be called in the { -app-name-extra }.
 email-coming-notice = After registering you will receive a code by email to verify your email address. Check your email and then enter the code on the next page.
 
 ## Registration Error
@@ -315,3 +315,4 @@ status-critical-body = Dead
 login-failed = That email and password don't match an account.
 code-failed = That code is wrong or has expired. Check it, or request another code.
 password-too-short = Passwords need at least 12 characters.
+profile-failed = That user name or email is invalid or already taken.

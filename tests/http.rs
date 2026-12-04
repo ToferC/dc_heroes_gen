@@ -478,3 +478,45 @@ async fn account_flow_registers_verifies_signs_out_and_resets_password() {
 
     User::delete(user.id).unwrap();
 }
+
+#[actix_web::test]
+#[ignore]
+async fn owners_and_admins_edit_profiles() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let (alice, bob) = (new_user(&code, "editor"), new_user(&code, "other"));
+    let admin = User::create(UserData {
+        user_name: format!("boss{code}"), email: format!("boss{code}@example.com"), password: PASSWORD.to_owned(), validated: true, role: UserRole::Admin,
+    }).unwrap();
+    let (alice_cookie, bob_cookie, admin_cookie) = (log_in(&app, &alice).await, log_in(&app, &bob).await, log_in(&app, &admin).await);
+    let edit = |slug: &str, name: &str, email: &str, cookie: &Cookie<'static>| test::TestRequest::post()
+        .uri(&format!("/en/edit_user/{slug}"))
+        .set_form([("user_name", name), ("email", email)])
+        .cookie(cookie.clone());
+
+    // Others can't open or save someone's profile.
+    assert_eq!(location(&send(&app, test::TestRequest::get().uri(&format!("/en/edit_user/{}", alice.slug)).cookie(bob_cookie.clone())).await), "/en/not_authorized");
+    assert_eq!(location(&send(&app, edit(&alice.slug, "Hacked", &bob.email, &bob_cookie)).await), "/en/not_authorized");
+
+    // A taken name is refused with a message.
+    assert_eq!(location(&send(&app, edit(&alice.slug, &bob.user_name, &alice.email, &alice_cookie)).await), format!("/en/edit_user/{}?failed", alice.slug));
+
+    // The owner renames and changes email: signed in under the new name, asked to verify.
+    let new_name = format!("Renamed {code}");
+    let res = send(&app, edit(&alice.slug, &new_name, &format!("New{code}@Example.com"), &alice_cookie)).await;
+    assert_eq!(location(&res), "/en/email_verification");
+    let renamed = User::find(alice.id).unwrap();
+    assert_eq!((renamed.user_name.as_str(), renamed.email.as_str(), renamed.validated), (new_name.as_str(), format!("new{code}@example.com").as_str(), false));
+    let alice_cookie = res.response().cookies().next().expect("signed in again").into_owned();
+    assert_eq!(send(&app, test::TestRequest::get().uri(&format!("/en/edit_user/{}", renamed.slug)).cookie(alice_cookie)).await.status(), StatusCode::OK);
+
+    // An admin edits someone else and stays signed in as the admin.
+    let res = send(&app, edit(&renamed.slug, &format!("Admin set {code}"), &renamed.email, &admin_cookie)).await;
+    let by_admin = User::find(alice.id).unwrap();
+    assert_eq!(location(&res), format!("/en/user/{}", by_admin.slug));
+    assert!(res.response().cookies().next().is_none(), "the admin's session is unchanged");
+
+    for user in [alice.id, bob.id, admin.id] {
+        User::delete(user).unwrap();
+    }
+}

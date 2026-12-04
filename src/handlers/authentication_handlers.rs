@@ -39,7 +39,7 @@ pub struct PasswordForm {
     password: String,
 }
 
-fn redirect(location: String) -> HttpResponse {
+pub(super) fn redirect(location: String) -> HttpResponse {
     HttpResponse::Found().append_header(("Location", location)).finish()
 }
 
@@ -80,7 +80,7 @@ async fn send_email(data: &AppData, req: &HttpRequest, lang: &str, user: &User, 
     }
 }
 
-async fn send_verification(data: &AppData, req: &HttpRequest, lang: &str, user: &User) -> Result<(), CustomError> {
+pub(super) async fn send_verification(data: &AppData, req: &HttpRequest, lang: &str, user: &User) -> Result<(), CustomError> {
     let verification = EmailVerification::create(&InsertableVerification::new(&user.email))?;
     send_email(data, req, lang, user, "Email Verification Code", "emails/email_verification.html", |ctx| {
         ctx.insert("verification", &verification)

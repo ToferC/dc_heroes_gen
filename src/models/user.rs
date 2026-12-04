@@ -103,18 +103,25 @@ fn check_password(password: &str) -> Result<(), CustomError> {
     }
 }
 
+/// A user name of 1 to 32 characters with letters or digits, so it makes a slug.
+fn check_user_name(name: &str) -> Result<(), CustomError> {
+    match !name.is_empty() && name.chars().count() <= 32 && !name.to_snake_case().is_empty() {
+        true => Ok(()),
+        false => Err(bad_request("User name must be 1 to 32 characters, with letters or digits")),
+    }
+}
+
+fn check_email(email: &str) -> Result<(), CustomError> {
+    match email.len() <= 128 && email.contains('@') {
+        true => Ok(()),
+        false => Err(bad_request("Invalid email address")),
+    }
+}
+
 impl UserData {
-    /// A user name of 1 to 32 characters that makes a slug, an email that fits, and a long
-    /// enough password.
     fn validate(&self) -> Result<(), CustomError> {
-        let name = self.user_name.trim();
-        if name.is_empty() || name.chars().count() > 32 || name.to_snake_case().is_empty() {
-            return Err(bad_request("User name must be 1 to 32 characters, with letters or digits"));
-        }
-        let email = normalize_email(&self.email);
-        if email.len() > 128 || !email.contains('@') {
-            return Err(bad_request("Invalid email address"));
-        }
+        check_user_name(self.user_name.trim())?;
+        check_email(&normalize_email(&self.email))?;
         check_password(&self.password)
     }
 }
@@ -226,6 +233,24 @@ impl User {
             .set(user)
             .get_result(&mut conn)?;
         Ok(user)
+    }
+
+    /// Changes the user name (and so the slug) and email. A new email must be verified again.
+    /// A name or email already taken is a conflict (409).
+    pub fn update_profile(user: User, user_name: &str, email: &str) -> Result<Self, CustomError> {
+        let (user_name, email) = (user_name.trim(), normalize_email(email));
+        check_user_name(user_name)?;
+        check_email(&email)?;
+        let validated = user.validated && email == user.email;
+        let mut conn = database::connection()?;
+        Ok(diesel::update(users::table.find(user.id))
+            .set((
+                users::user_name.eq(user_name),
+                users::slug.eq(user_name.to_snake_case()),
+                users::email.eq(&email),
+                users::validated.eq(validated),
+            ))
+            .get_result(&mut conn)?)
     }
 
     /// Sets a new password from a reset link, which also proves the email address.
