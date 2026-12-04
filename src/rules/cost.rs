@@ -44,6 +44,31 @@ pub struct Pick {
     pub value: Option<i32>,
 }
 
+/// Bonuses and limitations as stat blocks print them, e.g.
+/// " (Bonus: Area Effect; Limitations: Power Burnout (Serious), Miscellaneous Limitation (2))";
+/// empty when there are none.
+pub fn modifier_note(picks: &[Pick]) -> String {
+    let describe = |p: &&Pick| match (&p.level, p.value) {
+        (Some(level), _) => format!("{} ({level})", p.name),
+        (None, Some(value)) => format!("{} ({})", p.name, value.abs()),
+        _ => p.name.clone(),
+    };
+    let (bonuses, limitations): (Vec<&Pick>, Vec<&Pick>) =
+        picks.iter().partition(|p| catalog::bonus(&p.name).is_some());
+    let group = |one: &str, many: &str, items: Vec<&Pick>| (!items.is_empty()).then(|| {
+        let label = if items.len() == 1 { one } else { many };
+        format!("{label}: {}", items.iter().map(describe).collect::<Vec<_>>().join(", "))
+    });
+    let parts: Vec<String> = [group("Bonus", "Bonuses", bonuses), group("Limitation", "Limitations", limitations)]
+        .into_iter()
+        .flatten()
+        .collect();
+    match parts.is_empty() {
+        true => String::new(),
+        false => format!(" ({})", parts.join("; ")),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ability {
     pub kind: AbilityKind,
@@ -387,6 +412,18 @@ mod tests {
         };
         // 11 + linked Superspeed (DEX 5) + 2.
         assert_eq!(initiative(&build), 18);
+    }
+
+    #[test]
+    fn modifier_notes_group_bonuses_and_limitations() {
+        assert_eq!(modifier_note(&[]), "");
+        let picks = [
+            Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None },
+            Pick { name: "Area Effect".into(), level: None, value: None },
+            Pick { name: "Miscellaneous Limitation".into(), level: None, value: Some(-2) },
+        ];
+        assert_eq!(modifier_note(&picks),
+            " (Bonus: Area Effect; Limitations: Power Burnout (Serious), Miscellaneous Limitation (2))");
     }
 
     #[test]

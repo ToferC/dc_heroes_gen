@@ -1,6 +1,7 @@
 {% set t = tv.t %}
 <form id="trait-{{ t.id }}" class="trait-row card card-body mb-2 py-2"
-      hx-post="/{{ lang }}/trait/{{ t.id }}" hx-trigger="change" hx-target="this" hx-swap="outerHTML">
+      hx-post="/{{ lang }}/trait/{{ t.id }}" hx-trigger="change[!event.target.closest('.adder')], submit"
+      hx-target="this" hx-swap="outerHTML">
     <div class="d-flex flex-wrap align-items-center gap-2">
         <strong class="me-auto">{{ t.name }}</strong>
         {% if tv.info %}
@@ -78,9 +79,25 @@
     </fieldset>
     {% endif %}
 
-    {% if t.modifiers %}
-    <p class="small mb-0 mt-1">{{ fluent(key="bonuses-limitations", lang=lang) }}:
-        {% for m in t.modifiers %}{{ m.name }}{% if m.level %} ({{ m.level }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% if t.kind == "Power" %}
+    <details class="mt-2"{% if tv.modifiers %} open{% endif %}>
+        <summary class="small">{{ fluent(key="bonuses-limitations", lang=lang) }}{% if tv.modifiers %} ({{ tv.modifiers | length }}){% endif %}</summary>
+        <div class="mt-1" style="max-width: 40rem">
+            {% set rows = tv.modifiers %}{% set with_owner = false %}
+            {% include "characters/_modifiers.html" %}
+            <div class="input-group input-group-sm adder">
+                <select name="new_modifier" class="form-select" aria-label="{{ fluent(key="bonuses-limitations", lang=lang) }}">
+                    <optgroup label="{{ fluent(key="bonuses", lang=lang) }}">
+                    {% for name in bonus_names %}<option>{{ name }}</option>{% endfor %}
+                </optgroup>
+                <optgroup label="{{ fluent(key="limitations", lang=lang) }}">
+                    {% for name in limitation_names %}<option>{{ name }}</option>{% endfor %}
+                    </optgroup>
+                </select>
+                <button class="btn btn-outline-primary" name="action" value="add_modifier">{{ fluent(key="add", lang=lang) }}</button>
+            </div>
+        </div>
+    </details>
     {% endif %}
 
     {% if tv.warnings %}

@@ -1,0 +1,156 @@
+{% set d = gv.design %}
+<form id="gadget-{{ gv.id }}" class="gadget-card card card-body mb-3"
+      hx-post="/{{ lang }}/gadget/{{ gv.id }}" hx-trigger="change[!event.target.closest('.adder')], submit"
+      hx-target="this" hx-swap="outerHTML">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <input name="name" value="{{ d.name }}" required maxlength="128" class="form-control fw-semibold me-auto" style="max-width: 20rem"
+               aria-label="{{ fluent(key="gadget-name", lang=lang) }}">
+        <span class="badge text-bg-light">{% if d.type == "Omni" %}{{ fluent(key="omni-gadget", lang=lang) }}{% else %}{{ fluent(key="gadget", lang=lang) }}{% endif %}</span>
+        <span class="badge text-bg-secondary">{{ gv.hero_points }} {{ fluent(key="hp", lang=lang) }}</span>
+        <button type="button" class="btn btn-sm btn-outline-danger"
+                hx-delete="/{{ lang }}/gadget/{{ gv.id }}" hx-target="closest form" hx-swap="outerHTML"
+                hx-confirm="{{ fluent(key="remove-confirm", lang=lang) }} {{ d.name }}?"
+                aria-label="{{ fluent(key="remove", lang=lang) }} {{ d.name }}">&times;</button>
+    </div>
+    <p class="small text-body-secondary mb-2 mt-1">{{ gv.summary }}</p>
+
+    <div class="row g-2 align-items-end">
+        <div class="col-auto">
+            <label class="form-label small mb-0" for="rel-{{ gv.id }}">{{ fluent(key="reliability", lang=lang) }}</label>
+            <select id="rel-{{ gv.id }}" name="reliability" class="form-select form-select-sm">
+                {% for r in reliability_numbers %}
+                <option value="{{ r }}"{% if d.reliability == r %} selected{% endif %}>{% if r == 0 %}{{ fluent(key="never-breaks", lang=lang) }}{% else %}R# {{ r }}{% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if d.type == "Omni" %}
+        <div class="col-auto">
+            <label class="form-label small mb-0" for="aps-{{ gv.id }}">{{ fluent(key="aps", lang=lang) }}</label>
+            <input id="aps-{{ gv.id }}" name="aps" type="number" min="0" max="100" value="{{ d.aps }}" class="form-control form-control-sm" style="width: 6rem">
+        </div>
+        <fieldset class="col-12">
+            <legend class="small mb-1">{{ fluent(key="omni-ranges", lang=lang) }}</legend>
+            {% for r in ["A", "B", "C", "D"] %}
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="ranges" value="{{ r }}" id="range-{{ gv.id }}-{{ r }}"{% if r in d.ranges %} checked{% endif %}>
+                <label class="form-check-label small" for="range-{{ gv.id }}-{{ r }}">{{ r }}: {{ fluent(key="omni-range-" ~ r | lower, lang=lang) }}</label>
+            </div>
+            {% endfor %}
+        </fieldset>
+        {% else %}
+        <div class="col-auto form-check form-switch mb-1 ms-2">
+            <input class="form-check-input" type="checkbox" role="switch" name="taken_away" value="true" id="away-{{ gv.id }}"{% if d.taken_away %} checked{% endif %}>
+            <label class="form-check-label small" for="away-{{ gv.id }}">{{ fluent(key="can-be-taken-away", lang=lang) }}</label>
+        </div>
+        <div class="col-auto form-check form-switch mb-1 ms-2">
+            <input class="form-check-input" type="checkbox" role="switch" name="hardened" value="true" id="hard-{{ gv.id }}"{% if d.hardened %} checked{% endif %}>
+            <label class="form-check-label small" for="hard-{{ gv.id }}">{{ fluent(key="hardened-defenses", lang=lang) }}</label>
+        </div>
+        {% for field in ["av", "ev", "range", "ammo"] %}
+        <div class="col-auto">
+            <label class="form-label small mb-0" for="{{ field }}-{{ gv.id }}">{{ fluent(key="gadget-" ~ field, lang=lang) }}</label>
+            <input id="{{ field }}-{{ gv.id }}" name="{{ field }}" type="number" min="0" max="100" style="width: 5.5rem"
+                   value="{% if d[field] %}{{ d[field] }}{% endif %}" class="form-control form-control-sm">
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
+
+    {% if d.type == "Standard" %}
+    <div class="row g-3 mt-1">
+        <section class="col-lg-4">
+            <h4 class="h6 mb-1">{{ fluent(key="gadget-attributes", lang=lang) }}</h4>
+            {% for a in d.attributes %}
+            <div class="input-group input-group-sm mb-1">
+                <select name="attr_attribute" class="form-select" aria-label="{{ fluent(key="attribute", lang=lang) }}">
+                    {% for option in gadget_attributes %}<option value="{{ option.value }}"{% if option.value == a.attribute %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+                </select>
+                <input name="attr_aps" type="number" min="0" max="100" value="{{ a.aps }}" class="form-control" style="max-width: 5rem" aria-label="{{ fluent(key="aps", lang=lang) }}">
+                <label class="input-group-text gap-1" title="{{ fluent(key="italic-help", lang=lang) }}">
+                    <input class="form-check-input mt-0" type="checkbox" name="attr_italic" value="{{ loop.index0 }}"{% if a.italic %} checked{% endif %}>
+                    <i>{{ fluent(key="italic", lang=lang) }}</i>
+                </label>
+                <button class="btn btn-outline-danger" name="action" value="remove_attribute:{{ loop.index0 }}" aria-label="{{ fluent(key="remove", lang=lang) }}">&times;</button>
+            </div>
+            {% endfor %}
+            <div class="input-group input-group-sm adder">
+                <select name="new_attribute" class="form-select" aria-label="{{ fluent(key="attribute", lang=lang) }}">
+                    {% for option in gadget_attributes %}<option value="{{ option.value }}">{{ option.label }}</option>{% endfor %}
+                </select>
+                <button class="btn btn-outline-primary" name="action" value="add_attribute">{{ fluent(key="add", lang=lang) }}</button>
+            </div>
+        </section>
+
+        <section class="col-lg-4">
+            <h4 class="h6 mb-1">{{ fluent(key="powers-and-skills", lang=lang) }}</h4>
+            {% for ab in d.abilities %}
+            <div class="input-group input-group-sm mb-1">
+                <input type="hidden" name="ab_name" value="{{ ab.name }}">
+                <span class="input-group-text flex-grow-1">{{ ab.name }}</span>
+                <input name="ab_aps" type="number" min="0" max="100" value="{{ ab.aps }}" class="form-control" style="max-width: 5rem" aria-label="{{ ab.name }} {{ fluent(key="aps", lang=lang) }}">
+                <button class="btn btn-outline-danger" name="action" value="remove_ability:{{ loop.index0 }}" aria-label="{{ fluent(key="remove", lang=lang) }} {{ ab.name }}">&times;</button>
+            </div>
+            {% endfor %}
+            <div class="input-group input-group-sm adder">
+                <input name="new_ability" list="catalog-gadget-ability" class="form-control" autocomplete="off"
+                       placeholder="{{ fluent(key="search-power", lang=lang) }}" aria-label="{{ fluent(key="powers-and-skills", lang=lang) }}">
+                <button class="btn btn-outline-primary" name="action" value="add_ability">{{ fluent(key="add", lang=lang) }}</button>
+            </div>
+        </section>
+
+        <section class="col-lg-4">
+            <h4 class="h6 mb-1">{{ fluent(key="tab-drawback", lang=lang) }}</h4>
+            {% for row in gv.drawbacks %}
+            <div class="input-group input-group-sm mb-1">
+                <input type="hidden" name="dr_name" value="{{ row.pick.name }}">
+                <span class="input-group-text flex-grow-1">{{ row.pick.name }}</span>
+                {% if row.levels %}
+                <select name="dr_level" class="form-select" aria-label="{{ fluent(key="level", lang=lang) }}">
+                    <option value="">—</option>
+                    {% for level in row.levels %}<option{% if row.pick.level == level %} selected{% endif %}>{{ level }}</option>{% endfor %}
+                </select>
+                {% else %}<input type="hidden" name="dr_level" value="">{% endif %}
+                {% if row.variable %}
+                <input name="dr_value" type="number" min="0" value="{% if row.pick.value %}{{ row.pick.value }}{% endif %}" class="form-control" style="max-width: 5rem" aria-label="{{ fluent(key="hero-points", lang=lang) }}">
+                {% else %}<input type="hidden" name="dr_value" value="">{% endif %}
+                <button class="btn btn-outline-danger" name="action" value="remove_drawback:{{ loop.index0 }}" aria-label="{{ fluent(key="remove", lang=lang) }} {{ row.pick.name }}">&times;</button>
+            </div>
+            {% endfor %}
+            <div class="input-group input-group-sm adder">
+                <select name="new_drawback" class="form-select" aria-label="{{ fluent(key="tab-drawback", lang=lang) }}">
+                    {% for name in drawback_names %}<option>{{ name }}</option>{% endfor %}
+                </select>
+                <button class="btn btn-outline-primary" name="action" value="add_drawback">{{ fluent(key="add", lang=lang) }}</button>
+            </div>
+        </section>
+
+        {% if gv.modifier_owners %}
+        <section class="col-12">
+            <h4 class="h6 mb-1">{{ fluent(key="bonuses-limitations", lang=lang) }}</h4>
+            <div style="max-width: 48rem">
+                {% set rows = gv.modifiers %}{% set with_owner = true %}
+                {% include "characters/_modifiers.html" %}
+                <div class="input-group input-group-sm adder">
+                    <select name="new_modifier_owner" class="form-select" style="max-width: 12rem" aria-label="{{ fluent(key="applies-to", lang=lang) }}">
+                        {% for owner in gv.modifier_owners %}<option value="{{ owner.key }}">{{ owner.label }}</option>{% endfor %}
+                    </select>
+                    <select name="new_modifier" class="form-select" aria-label="{{ fluent(key="bonuses-limitations", lang=lang) }}">
+                        <optgroup label="{{ fluent(key="bonuses", lang=lang) }}">
+                        {% for name in bonus_names %}<option>{{ name }}</option>{% endfor %}
+                </optgroup>
+                <optgroup label="{{ fluent(key="limitations", lang=lang) }}">
+                    {% for name in limitation_names %}<option>{{ name }}</option>{% endfor %}
+                        </optgroup>
+                    </select>
+                    <button class="btn btn-outline-primary" name="action" value="add_modifier">{{ fluent(key="add", lang=lang) }}</button>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if gv.warnings %}
+    <ul class="small text-warning-emphasis mb-0 mt-2 ps-3">{% for w in gv.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    {% endif %}
+</form>

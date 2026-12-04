@@ -39,7 +39,13 @@ fn ability(t: &Trait, attributes: &Attributes) -> String {
         true => String::new(),
         false => format!(" ({})", d.subskills.join(", ")),
     };
-    format!("{}{subskills}: {}{}", d.name, t.aps_used(attributes), if d.linked { "*" } else { "" })
+    format!(
+        "{}{subskills}: {}{}{}",
+        d.name,
+        t.aps_used(attributes),
+        if d.linked { "*" } else { "" },
+        cost::modifier_note(&d.modifiers.0),
+    )
 }
 
 /// " (High)" for a level, " (25)" for a variable value.
@@ -111,6 +117,7 @@ impl CharacterSheet {
 mod tests {
     use super::*;
     use crate::models::{Character, CharacterData, CharacterGadget, Json, TraitData};
+    use crate::rules::cost::Pick;
     use crate::rules::gadget::{Gadget, GadgetAttribute, GadgetDesign};
     use uuid::Uuid;
 
@@ -184,6 +191,9 @@ mod tests {
         ];
         let block = sheet.stat_block();
         assert_eq!(block.skills, ["Weaponry (Firearms, Melee Weapons): 4"]);
+        let mut sheet = shadow_lass();
+        sheet.traits[1].data.modifiers.0 = vec![Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None }];
+        assert_eq!(sheet.stat_block().powers[0], "Darkness: 15 (Limitation: Power Burnout (Serious))");
         assert_eq!(block.powers, ["Energy Blast: 5*"]);
         assert!(block.any_linked);
         assert_eq!(block.drawbacks, ["Alter Ego (Uncontrollable)", "Catastrophic Irrational Fear (spiders)"]);

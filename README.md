@@ -9,6 +9,10 @@ into a classic stat block you can read on any screen or paste into a forum post.
 - **Live Hero Point budget** — attributes, powers, skills (or individual subskills),
   advantages, drawbacks, wealth and gadgets are costed with the AP Purchase Chart as you edit,
   with an itemised breakdown and warnings for anything incomplete or over budget.
+- **Gadget designer** — gadgets and Omni-Gadgets with attributes (italic or not), powers,
+  skills, AV/EV/Range, Ammo, drawbacks, Reliability and Hardened Defenses, each priced live.
+- **Bonuses and limitations** on powers and on gadget attributes and powers, with levels
+  (e.g. Power Burnout) and sized miscellaneous modifiers, each showing its Factor Cost change.
 - **Rules built in** — the full Appendix D catalog (168 powers, 14 skills, advantages,
   drawbacks, bonuses and limitations), linking, Factor Cost modifiers, gadget Reliability,
   Omni-Gadgets and Initiative.
@@ -129,13 +133,15 @@ Where the rulebook is ambiguous or inconsistent, the app follows these choices:
 - **Initiative** — DEX + INT + INFL, +2 for Lightning Reflexes, +2 for Martial Artist, plus
   Superspeed APs.
 - **Gadgets** — powers and skills on gadgets cannot be linked; Omni-Gadgets include Reliability.
+- **Miscellaneous bonuses and limitations** — you enter their size (up to 10); limitations
+  subtract it from the Factor Cost, bonuses add it. Skills take no bonuses or limitations.
 - **Hero Points for play** — if not set, the stat block shows Hero Points left after design.
 - **Metric units** — rounded per AP rather than converted exactly (5 APs = 100 m, 10 APs = 1.5 km).
 
 ## Roadmap
 
-See [docs/PLAN.md](docs/PLAN.md). Still to come: editing bonuses and limitations in the builder,
-a gadget designer, a GraphQL API, archetypes, and French text for rule descriptions.
+See [docs/PLAN.md](docs/PLAN.md). Still to come: a GraphQL API, archetypes, and French text for
+rule descriptions.
 
 ## Licence
 

@@ -17,7 +17,7 @@ use crate::errors::CustomError;
 use crate::generate_unique_code;
 use crate::rules::catalog::{self, DEFAULT_HERO_POINTS};
 use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostSheet, Pick};
-use crate::rules::gadget::GadgetDesign;
+use crate::rules::gadget::{GadgetDesign, RELIABILITY};
 use crate::schema::{characters, gadgets, traits};
 
 /// Largest APs accepted for any Attribute, Power, Skill or Wealth.
@@ -331,6 +331,7 @@ impl TraitData {
         check_len("Notes", &self.notes, MAX_TEXT)?;
         check(self.subskills.len() <= MAX_LIST, "Too many subskills")?;
         check(self.modifiers.0.len() <= MAX_LIST, "Too many bonuses and limitations")?;
+        check_modifiers(&self.modifiers.0)?;
         for name in self.subskills.iter().chain(self.modifiers.0.iter().map(|m| &m.name)) {
             check_len("Names", name, MAX_NAME)?;
         }
@@ -446,8 +447,47 @@ pub struct CharacterGadget {
     pub updated_at: NaiveDateTime,
 }
 
+/// Bonus and limitation values (Factor Cost changes) stay within ±10.
+fn check_modifiers(modifiers: &[Pick]) -> Result<(), CustomError> {
+    check(modifiers.iter().filter_map(|m| m.value).all(|v| (-10..=10).contains(&v)), "Bonus and limitation values must be between -10 and 10")
+}
+
+/// Checks a gadget design's name, sizes and AP values.
+pub fn validate_gadget(design: &GadgetDesign) -> Result<(), CustomError> {
+    check(!design.name().trim().is_empty(), "A gadget needs a name")?;
+    check_len("Gadget name", design.name(), MAX_NAME)?;
+    let aps = |label: &str, value: u32| check_range(label, i32::try_from(value).unwrap_or(i32::MAX), MAX_APS);
+    let reliability = |r: u32| check(RELIABILITY.iter().any(|(n, _)| *n == r), "Reliability Number must be one of 0, 2, 3, 5, 7, 9, 11");
+    match design {
+        GadgetDesign::Standard(g) => {
+            reliability(g.reliability)?;
+            check(g.attributes.len() <= MAX_LIST && g.abilities.len() <= MAX_LIST && g.drawbacks.len() <= MAX_LIST, "Too many gadget rows")?;
+            for value in g.attributes.iter().map(|a| a.aps).chain(g.abilities.iter().map(|a| a.aps)).chain([g.av, g.ev, g.range]) {
+                aps("APs", value)?;
+            }
+            if let Some(ammo) = g.ammo {
+                aps("Ammo", ammo)?;
+            }
+            for name in g.abilities.iter().map(|a| &a.name).chain(g.drawbacks.iter().map(|d| &d.name)) {
+                check_len("Names", name, MAX_NAME)?;
+            }
+            for modifiers in g.attributes.iter().map(|a| &a.modifiers).chain(g.abilities.iter().map(|a| &a.modifiers)) {
+                check(modifiers.len() <= MAX_LIST, "Too many bonuses and limitations")?;
+                check_modifiers(modifiers)?;
+            }
+        }
+        GadgetDesign::Omni(o) => {
+            reliability(o.reliability)?;
+            aps("APs", o.aps)?;
+            check(o.ranges.len() <= 4, "Too many Omni-Gadget ranges")?;
+        }
+    }
+    Ok(())
+}
+
 impl CharacterGadget {
     pub fn create(character_id: Uuid, design: GadgetDesign) -> Result<Self, CustomError> {
+        validate_gadget(&design)?;
         let mut conn = connection()?;
         Ok(diesel::insert_into(gadgets::table)
             .values((gadgets::character_id.eq(character_id), gadgets::design.eq(Json(design))))
@@ -461,6 +501,7 @@ impl CharacterGadget {
     }
 
     pub fn update(id: Uuid, design: GadgetDesign) -> Result<Self, CustomError> {
+        validate_gadget(&design)?;
         let mut conn = connection()?;
         Ok(diesel::update(gadgets::table.find(id))
             .set((gadgets::design.eq(Json(design)), gadgets::updated_at.eq(diesel::dsl::now)))
