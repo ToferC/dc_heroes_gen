@@ -1,5 +1,7 @@
 # DC Heroes Character Generator
 
+<img src="static/brand/logo.png" alt="Heroes Character Generator" width="380">
+
 Build, cost and share characters for the **DC Heroes RPG, 3rd edition**. The builder prices
 every choice in Hero Points as you make it, checks it against the rules, and turns the result
 into a classic stat block you can read on any screen or paste into a forum post.
