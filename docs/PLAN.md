@@ -1,5 +1,8 @@
 # DC Heroes 3e Character Generator — Implementation Plan
 
+The app began as a hosted web app (Postgres, accounts) and is now a single-user desktop app
+that saves characters as JSON files (phase 7); the sections below describe the original plan.
+
 Rule figures marked **[verify]** must be checked against the 3rd edition rulebook (MFG267).
 
 ## Patterns carried over from `ed_creatures`
@@ -69,3 +72,4 @@ src/
 | 4 | **Advanced rules** | Bonuses/limitations, gadgets (reliability, cost reduction **[verify]**), linking, training |
 | 5 | **GraphQL API** | Schema, auth guard, playground at `/graphql` |
 | 6 | **Sheets & play** | Printable sheet, in-game tracker, archetypes, gallery, French translations |
+| 7 | **Desktop app** | One binary for Windows, macOS and Linux: opens in the browser on a free local port; JSON files replace Postgres; no accounts, so public/private and clone become duplicate, export and import; release builds from GitHub Actions. The last web version is tagged `web-final` |

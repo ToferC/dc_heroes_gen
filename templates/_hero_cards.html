@@ -9,7 +9,6 @@
     <div class="hero-body">
         <h2 class="hero-name">{{ c.name }}</h2>
         {% if c.alter_ego %}<p class="hero-alter">{{ c.alter_ego }}</p>{% endif %}
-        <p class="hero-by">{{ fluent(key="by", lang=lang) }} {{ hero.creator }}</p>
     </div>
 </a>
 {% endfor %}

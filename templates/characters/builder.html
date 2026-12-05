@@ -96,16 +96,10 @@
                                aria-describedby="hero-points-help">
                         <small id="hero-points-help" class="form-text">{{ fluent(key="play-hero-points-help", lang=lang) }}</small>
                     </div>
-                    <div class="col-md-9">
+                    <div class="col-12">
                         <label class="form-label" for="image_url">{{ fluent(key="image-url", lang=lang) }}</label>
                         <input class="form-control" id="image_url" type="url" name="image_url" maxlength="512"
                                value="{{ character.image_url | default(value="") }}" placeholder="https://…" pattern="https?://.+">
-                    </div>
-                    <div class="col-6 col-md-3 d-flex align-items-end">
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" type="checkbox" role="switch" id="public" name="public" value="true"{% if character.public %} checked{% endif %}>
-                            <label class="form-check-label" for="public">{{ fluent(key="public", lang=lang) }}</label>
-                        </div>
                     </div>
                     <div class="col-12">{% set figure = character.figure %}{% include "characters/_figure_picker.html" %}</div>
                     <p class="small text-body-secondary mb-0">{{ fluent(key="background-help", lang=lang) }}</p>

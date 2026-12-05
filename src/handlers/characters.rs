@@ -3,16 +3,14 @@
 
 use std::collections::HashMap;
 
-use actix_identity::Identity;
 use actix_web::{delete, get, post, web, HttpRequest, HttpResponse};
 use serde::{Deserialize, Serialize};
 use tera::Context;
 use uuid::Uuid;
 
-use crate::auth::CurrentUser;
 use crate::errors::CustomError;
-use crate::models::{Json, Figure, 
-    AttributeAps, Character, CharacterData, CharacterSheet, Trait, TraitData, TraitKind,
+use crate::models::{
+    AttributeAps, Figure, Character, CharacterData, CharacterSheet, Trait, TraitData, TraitKind,
 };
 use crate::rules::benchmark::{self, Units};
 use crate::rules::catalog::{self, Attribute, Subskill, Value};
@@ -39,42 +37,6 @@ pub(super) fn units(req: &HttpRequest) -> Units {
 
 pub(super) fn render(data: &AppData, template: &str, ctx: &Context) -> HandlerResult {
     Ok(HttpResponse::Ok().content_type("text/html; charset=utf-8").body(data.tmpl.render(template, ctx)?))
-}
-
-fn not_authorized() -> CustomError {
-    CustomError::new(406, "Not authorized".to_owned())
-}
-
-fn not_found() -> CustomError {
-    CustomError::new(404, "Record not found".to_owned())
-}
-
-fn is_owner(user: Option<&CurrentUser>, character: &Character) -> bool {
-    user.is_some_and(|u| u.0.id == character.owner_id)
-}
-
-/// The character, if `user` created it: only creators may edit.
-pub(super) fn owned(user: &CurrentUser, character: Character) -> Result<Character, CustomError> {
-    match is_owner(Some(user), &character) {
-        true => Ok(character),
-        false => Err(not_authorized()),
-    }
-}
-
-/// The sheet, if `user` may view it: public characters are open to all, private ones
-/// only to their creator (others get "not found", not revealing they exist).
-fn visible_sheet(user: Option<&CurrentUser>, slug: &str) -> Result<CharacterSheet, CustomError> {
-    let sheet = CharacterSheet::load(slug)?;
-    match sheet.character.data.public || is_owner(user, &sheet.character) {
-        true => Ok(sheet),
-        false => Err(not_found()),
-    }
-}
-
-fn owned_sheet(user: &CurrentUser, slug: &str) -> Result<CharacterSheet, CustomError> {
-    let sheet = CharacterSheet::load(slug)?;
-    owned(user, sheet.character.clone())?;
-    Ok(sheet)
 }
 
 /// Catalog facts shown alongside a trait.
@@ -141,7 +103,7 @@ fn trait_view<'a>(t: &'a Trait, attributes: &Attributes, units: Units) -> TraitV
         (TraitKind::Power, Some(def)) => benchmark::describe_power(def, aps.max(0) as u32, units),
         _ => vec![],
     };
-    let modifiers = t.data.modifiers.0.iter().map(|pick| modifier_row(String::new(), String::new(), pick)).collect();
+    let modifiers = t.data.modifiers.iter().map(|pick| modifier_row(String::new(), String::new(), pick)).collect();
     TraitView { t, aps, description, hero_points, warnings, info: catalog_info(t.data.kind, &t.data.name), modifiers }
 }
 
@@ -269,13 +231,6 @@ fn insert_sheet(ctx: &mut Context, sheet: &CharacterSheet, lists_oob: bool, unit
 struct CharacterSummary<'a> {
     character: &'a Character,
     cost: CostSheet,
-    can_edit: bool,
-}
-
-fn summaries<'a>(sheets: &'a [CharacterSheet], user: Option<&CurrentUser>) -> Vec<CharacterSummary<'a>> {
-    sheets.iter()
-        .map(|s| CharacterSummary { character: &s.character, cost: s.cost(), can_edit: is_owner(user, &s.character) })
-        .collect()
 }
 
 #[derive(Deserialize)]
@@ -287,28 +242,17 @@ pub struct SearchQuery {
 pub async fn characters_index(
     data: web::Data<AppData>,
     path: web::Path<String>,
-    id: Option<Identity>,
-    user: Option<CurrentUser>,
     query: web::Query<SearchQuery>,
     req: HttpRequest,
 ) -> HandlerResult {
-    let lang = path.into_inner();
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let user = user.as_ref();
-
+    let mut ctx = generate_basic_context(&path, req.uri().path());
     let text: String = query.q.as_deref().unwrap_or_default().trim().chars().take(100).collect();
-    if !text.is_empty() {
-        let found = CharacterSheet::load_all(Character::search(&text, user.map(|u| u.0.id))?)?;
-        ctx.insert("results", &summaries(&found, user));
-    } else {
-        let mine = match user {
-            Some(u) => CharacterSheet::load_all(Character::for_owner(u.0.id)?)?,
-            None => vec![],
-        };
-        let public = CharacterSheet::load_all(Character::public()?)?;
-        ctx.insert("mine", &summaries(&mine, user));
-        ctx.insert("public", &summaries(&public, user));
-    }
+    let sheets = match text.is_empty() {
+        true => CharacterSheet::all()?,
+        false => CharacterSheet::search(&text)?,
+    };
+    let summaries: Vec<_> = sheets.iter().map(|s| CharacterSummary { character: &s.character, cost: s.cost() }).collect();
+    ctx.insert("characters", &summaries);
     ctx.insert("search_text", &text);
     ctx.insert("figures", &Figure::ALL);
     render(&data, "characters/index.html", &ctx)
@@ -324,37 +268,29 @@ pub struct NewCharacterForm {
 #[post("/{lang}/characters")]
 pub async fn create_character(
     path: web::Path<String>,
-    user: CurrentUser,
     form: web::Form<NewCharacterForm>,
 ) -> HandlerResult {
     let lang = path.into_inner();
-    let character = Character::create(user.0.id, &CharacterData { figure: form.figure, ..CharacterData::new(&form.name) })?;
-    Ok(HttpResponse::SeeOther()
-        .insert_header(("Location", format!("/{lang}/character/{}/edit", character.slug)))
-        .finish())
+    let character = Character::create(&CharacterData { figure: form.figure, ..CharacterData::new(&form.name) })?;
+    Ok(see_other(format!("/{lang}/character/{}/edit", character.slug)))
 }
 
 #[get("/{lang}/character/{slug}")]
 pub async fn view_character(
     data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    id: Option<Identity>,
-    user: Option<CurrentUser>,
     req: HttpRequest,
 ) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let sheet = visible_sheet(user.as_ref(), &slug)?;
+    let mut ctx = generate_basic_context(&lang, req.uri().path());
+    let sheet = CharacterSheet::load(&slug)?;
     insert_sheet(&mut ctx, &sheet, false, units(&req));
     insert_budget(&mut ctx, &sheet.cost(), false);
-    let can_edit = is_owner(user.as_ref(), &sheet.character);
-    let playing = can_edit && req.query_string().split('&').any(|p| p == "play" || p.starts_with("play="));
+    let playing = req.query_string().split('&').any(|p| p == "play" || p.starts_with("play="));
     if playing {
         super::play::insert_play(&mut ctx, &sheet);
     }
-    ctx.insert("can_edit", &can_edit);
     ctx.insert("playing", &playing);
-    ctx.insert("signed_in", &user.is_some());
     ctx.insert("stat_block", &sheet.stat_block());
     render(&data, "characters/view.html", &ctx)
 }
@@ -364,13 +300,11 @@ pub async fn view_character(
 pub async fn print_character(
     data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    id: Option<Identity>,
-    user: Option<CurrentUser>,
     req: HttpRequest,
 ) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let (mut ctx, ..) = generate_basic_context(id, &lang, req.uri().path());
-    let sheet = visible_sheet(user.as_ref(), &slug)?;
+    let mut ctx = generate_basic_context(&lang, req.uri().path());
+    let sheet = CharacterSheet::load(&slug)?;
     insert_sheet(&mut ctx, &sheet, false, units(&req));
     ctx.insert("stat_block", &sheet.stat_block());
     ctx.insert("conditions", &sheet.conditions());
@@ -378,27 +312,45 @@ pub async fn print_character(
     render(&data, "characters/print.html", &ctx)
 }
 
-/// Copies a visible character (any public one, or the user's own) to the user.
-#[post("/{lang}/character/{slug}/clone")]
-pub async fn clone_character(path: web::Path<(String, String)>, user: CurrentUser) -> HandlerResult {
+/// Copies the character, its traits and gadgets as a new character.
+#[post("/{lang}/character/{slug}/duplicate")]
+pub async fn duplicate_character(path: web::Path<(String, String)>) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let copy = visible_sheet(Some(&user), &slug)?.clone_for(user.0.id)?;
-    Ok(HttpResponse::SeeOther()
-        .insert_header(("Location", format!("/{lang}/character/{}/edit", copy.slug)))
-        .finish())
+    let copy = CharacterSheet::load(&slug)?.duplicate()?;
+    Ok(see_other(format!("/{lang}/character/{}/edit", copy.slug)))
+}
+
+/// The character's file, to keep or share.
+#[get("/{lang}/character/{slug}/export")]
+pub async fn export_character(path: web::Path<(String, String)>) -> HandlerResult {
+    let (_, slug) = path.into_inner();
+    let sheet = CharacterSheet::load(&slug)?;
+    Ok(HttpResponse::Ok()
+        .content_type("application/json")
+        .insert_header(("Content-Disposition", format!("attachment; filename=\"{slug}.json\"")))
+        .body(sheet.to_json()?))
+}
+
+/// Adds a character from an exported file (the request body) and returns its builder's address.
+#[post("/{lang}/characters/import")]
+pub async fn import_character(path: web::Path<String>, body: web::Bytes) -> HandlerResult {
+    let character = CharacterSheet::import(&body)?;
+    Ok(HttpResponse::Ok().body(format!("/{path}/character/{}/edit", character.slug)))
+}
+
+fn see_other(location: String) -> HttpResponse {
+    HttpResponse::SeeOther().insert_header(("Location", location)).finish()
 }
 
 #[get("/{lang}/character/{slug}/edit")]
 pub async fn edit_character(
     data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
 ) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let sheet = owned_sheet(&user, &slug)?;
+    let mut ctx = generate_basic_context(&lang, req.uri().path());
+    let sheet = CharacterSheet::load(&slug)?;
     insert_sheet(&mut ctx, &sheet, false, units(&req));
     insert_budget(&mut ctx, &sheet.cost(), false);
     ctx.insert("catalog", &catalog_options());
@@ -414,15 +366,12 @@ pub async fn edit_character(
 pub async fn update_character(
     data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
     body: web::Bytes,
 ) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let character = owned(&user, Character::get_by_slug(&slug)?)?;
-
+    let mut ctx = generate_basic_context(&lang, req.uri().path());
+    let character = Character::get_by_slug(&slug)?;
     let mut form: CharacterData = serde_html_form::from_bytes::<CharacterData>(&body)?.normalized();
     form.attributes = serde_html_form::from_bytes::<AttributeAps>(&body)?;
     Character::update(character.id, &form)?;
@@ -434,11 +383,11 @@ pub async fn update_character(
 }
 
 #[post("/{lang}/character/{slug}/delete")]
-pub async fn delete_character(path: web::Path<(String, String)>, user: CurrentUser) -> HandlerResult {
+pub async fn delete_character(path: web::Path<(String, String)>) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let character = owned(&user, Character::get_by_slug(&slug)?)?;
+    let character = Character::get_by_slug(&slug)?;
     Character::delete(character.id)?;
-    Ok(HttpResponse::SeeOther().insert_header(("Location", format!("/{lang}/characters"))).finish())
+    Ok(see_other(format!("/{lang}/characters")))
 }
 
 #[derive(Deserialize)]
@@ -483,14 +432,12 @@ pub(crate) fn new_trait(kind: TraitKind, name: &'static str) -> TraitData {
 pub async fn add_trait(
     data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
     form: web::Form<NewTraitForm>,
 ) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let character = owned(&user, Character::get_by_slug(&slug)?)?;
+    let mut ctx = generate_basic_context(&lang, req.uri().path());
+    let character = Character::get_by_slug(&slug)?;
 
     let Some(name) = catalog_name(form.kind, &form.name) else {
         ctx.insert("unknown", form.name.trim());
@@ -537,7 +484,7 @@ pub fn apply_trait_form(form: TraitForm, stored: TraitData) -> Result<TraitData,
             if let Some(i) = modifiers::removed_row(action).filter(|i| *i < rows.len()) {
                 rows.remove(i);
             }
-            Json(rows)
+            rows
         }
         _ => stored.modifiers,
     };
@@ -553,54 +500,42 @@ pub fn apply_trait_form(form: TraitForm, stored: TraitData) -> Result<TraitData,
     })
 }
 
-/// The trait and its character, if `user` may edit them.
-fn owned_trait(user: &CurrentUser, trait_id: Uuid) -> Result<(Trait, Character), CustomError> {
-    let t = Trait::get_by_id(trait_id)?;
-    let character = owned(user, Character::get_by_id(t.character_id)?)?;
-    Ok((t, character))
-}
-
 #[post("/{lang}/trait/{id}")]
 pub async fn update_trait(
     data: web::Data<AppData>,
     path: web::Path<(String, Uuid)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
     body: web::Bytes,
 ) -> HandlerResult {
     let (lang, trait_id) = path.into_inner();
-    let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let (t, character) = owned_trait(&user, trait_id)?;
+    let ctx = generate_basic_context(&lang, req.uri().path());
+    let t = Trait::get_by_id(trait_id)?;
     let form: TraitForm = serde_html_form::from_bytes(&body)?;
     Trait::update(trait_id, &apply_trait_form(form, t.data)?)?;
-    trait_response(&data, ctx, character.id, Some(trait_id), units(&req))
+    trait_response(&data, ctx, t.character_id, Some(trait_id), units(&req))
 }
 
 #[delete("/{lang}/trait/{id}")]
 pub async fn delete_trait(
     data: web::Data<AppData>,
     path: web::Path<(String, Uuid)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
 ) -> HandlerResult {
     let (lang, trait_id) = path.into_inner();
-    let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let (_, character) = owned_trait(&user, trait_id)?;
+    let ctx = generate_basic_context(&lang, req.uri().path());
+    let t = Trait::get_by_id(trait_id)?;
     Trait::delete(trait_id)?;
-    trait_response(&data, ctx, character.id, None, units(&req))
+    trait_response(&data, ctx, t.character_id, None, units(&req))
 }
 
 #[get("/{lang}/benchmarks")]
 pub async fn benchmarks(
     data: web::Data<AppData>,
     path: web::Path<String>,
-    id: Option<Identity>,
     req: HttpRequest,
 ) -> HandlerResult {
     let lang = path.into_inner();
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
+    let mut ctx = generate_basic_context(&lang, req.uri().path());
     ctx.insert("benchmarks", &benchmark::table(units(&req)));
     render(&data, "benchmarks.html", &ctx)
 }

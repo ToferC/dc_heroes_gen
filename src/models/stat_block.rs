@@ -44,7 +44,7 @@ fn ability(t: &Trait, attributes: &Attributes) -> String {
         d.name,
         t.aps_used(attributes),
         if d.linked { "*" } else { "" },
-        cost::modifier_note(&d.modifiers.0),
+        cost::modifier_note(&d.modifiers),
     )
 }
 
@@ -107,7 +107,7 @@ impl CharacterSheet {
             skills: of(TraitKind::Skill).map(|t| ability(t, attributes)).collect(),
             advantages: advantages(&of(TraitKind::Advantage).collect::<Vec<_>>()),
             drawbacks: of(TraitKind::Drawback).map(drawback).collect(),
-            equipment: self.gadgets.iter().map(|g| g.design.0.summary()).collect(),
+            equipment: self.gadgets.iter().map(|g| g.design.summary()).collect(),
             any_linked: of(TraitKind::Power).chain(of(TraitKind::Skill)).any(|t| t.data.linked),
         }
     }
@@ -116,7 +116,7 @@ impl CharacterSheet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{Character, CharacterData, CharacterGadget, Json, TraitData};
+    use crate::models::{Character, CharacterData, CharacterGadget, TraitData};
     use crate::rules::cost::Pick;
     use crate::rules::gadget::{Gadget, GadgetAttribute, GadgetDesign};
     use uuid::Uuid;
@@ -137,7 +137,7 @@ mod tests {
             ..Default::default()
         });
         CharacterSheet {
-            character: Character { id, owner_id: Uuid::new_v4(), slug: "shadow_lass".into(), data, created_at: now, updated_at: now, damage: Default::default() },
+            character: Character { id, slug: "shadow_lass".into(), data, created_at: now, updated_at: now, damage: Default::default() },
             traits: vec![
                 t(TraitKind::Power, "Ultra Vision", 10, None, ""),
                 t(TraitKind::Power, "Darkness", 15, None, ""),
@@ -147,7 +147,7 @@ mod tests {
                 t(TraitKind::Advantage, "Connection", 0, Some("Low"), "United Planets Governments"),
                 t(TraitKind::Drawback, "Married", 0, None, ""),
             ],
-            gadgets: vec![CharacterGadget { id: Uuid::new_v4(), character_id: id, design: Json(bracers), created_at: now, updated_at: now }],
+            gadgets: vec![CharacterGadget { id: Uuid::new_v4(), character_id: id, design: bracers, created_at: now, updated_at: now }],
         }
     }
 
@@ -192,7 +192,7 @@ mod tests {
         let block = sheet.stat_block();
         assert_eq!(block.skills, ["Weaponry (Firearms, Melee Weapons): 4"]);
         let mut sheet = shadow_lass();
-        sheet.traits[1].data.modifiers.0 = vec![Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None }];
+        sheet.traits[1].data.modifiers = vec![Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None }];
         assert_eq!(sheet.stat_block().powers[0], "Darkness: 15 (Limitation: Power Burnout (Serious))");
         assert_eq!(block.powers, ["Energy Blast: 5*"]);
         assert!(block.any_linked);
