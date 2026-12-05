@@ -242,8 +242,9 @@ speed = Speed
 units-toggle = Switch between metric and imperial units
 metric = Metric
 imperial = Imperial
-clone = Clone
-log-in-to-clone = Log in to clone
+duplicate = Duplicate
+export = Export
+import = Import character
 actions = Actions
 search-characters = Search characters
 search-characters-help = Name, alter ego, power, skill or advantage…
@@ -259,7 +260,11 @@ hero-point-costs = Hero Point costs
 play-hero-points = Hero Points for play
 play-hero-points-help = Blank uses those left unspent.
 unspent = Unspent
-image-url = Image URL
+image = Image
+upload-image = Upload image
+replace-image = Replace image
+remove-image = Remove image
+image-help = PNG, JPEG, GIF or WebP, up to 10 MB. Kept in the images folder beside your characters.
 sign-in-with-google = Sign in with Google
 or = or
 
@@ -290,6 +295,8 @@ gadget-attributes = Attributes
 bonuses = Bonuses
 limitations = Limitations
 fc-change = Factor Cost change
+bc-change = Base Cost change
+modifier-note = What it does, and why it costs this
 applies-to = Applies to
 
 ## Play

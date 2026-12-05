@@ -96,15 +96,14 @@
                                aria-describedby="hero-points-help">
                         <small id="hero-points-help" class="form-text">{{ fluent(key="play-hero-points-help", lang=lang) }}</small>
                     </div>
-                    <div class="col-md-9">
-                        <label class="form-label" for="image_url">{{ fluent(key="image-url", lang=lang) }}</label>
-                        <input class="form-control" id="image_url" type="url" name="image_url" maxlength="512"
-                               value="{{ character.image_url | default(value="") }}" placeholder="https://…" pattern="https?://.+">
-                    </div>
-                    <div class="col-6 col-md-3 d-flex align-items-end">
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" type="checkbox" role="switch" id="public" name="public" value="true"{% if character.public %} checked{% endif %}>
-                            <label class="form-check-label" for="public">{{ fluent(key="public", lang=lang) }}</label>
+                    <div class="col-12">
+                        <span class="form-label d-block">{{ fluent(key="image", lang=lang) }}</span>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            {% if character.image %}<img src="/images/{{ character.image }}" alt="" class="rounded border" style="width: 6rem; height: 8rem; object-fit: cover">{% endif %}
+                            <label class="btn btn-sm btn-outline-primary mb-0" for="image-file">{% if character.image %}{{ fluent(key="replace-image", lang=lang) }}{% else %}{{ fluent(key="upload-image", lang=lang) }}{% endif %}</label>
+                            <input class="d-none" type="file" id="image-file" accept="image/png,image/jpeg,image/gif,image/webp">
+                            {% if character.image %}<button type="button" class="btn btn-sm btn-outline-danger" id="image-remove">{{ fluent(key="remove-image", lang=lang) }}</button>{% endif %}
+                            <small class="form-text">{{ fluent(key="image-help", lang=lang) }}</small>
                         </div>
                     </div>
                     <div class="col-12">{% set figure = character.figure %}{% include "characters/_figure_picker.html" %}</div>
@@ -172,4 +171,22 @@
 
 {% block scripts %}
 <script src="/static/js/picker.js"></script>
+<script>
+    // The image is sent on its own, not with the details form, then the page reloads to show it.
+    (() => {
+        const base = "/{{ lang }}/character/{{ character.slug }}/image";
+        const send = async (url, body) => {
+            const response = await fetch(url, { method: "POST", body });
+            if (response.ok) window.location.reload();
+            else alert(await response.text());
+        };
+        const file = document.getElementById("image-file");
+        file.addEventListener("change", (event) => {
+            event.stopPropagation(); // not a details change
+            if (file.files[0]) send(base, file.files[0]);
+            file.value = "";
+        });
+        document.getElementById("image-remove")?.addEventListener("click", () => send(base + "/delete"));
+    })();
+</script>
 {% endblock scripts %}

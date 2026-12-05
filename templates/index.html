@@ -19,8 +19,7 @@
     }
     .hero-body { padding: .7rem .8rem .8rem; }
     .hero-name { margin: 0; font-size: 1.05rem; font-weight: 800; }
-    .hero-alter, .hero-by { margin: .15rem 0 0; color: var(--bs-secondary-color); font-size: .9rem; }
-    .hero-by { margin-top: .45rem; font-size: .8rem; }
+    .hero-alter { margin: .15rem 0 0; color: var(--bs-secondary-color); font-size: .9rem; }
 </style>
 <div class="heroes-head">
     <h1>{{ fluent(key="heroes", lang=lang) }}</h1>
@@ -28,7 +27,7 @@
         <input class="form-control" type="search" name="q" maxlength="100"
                placeholder="{{ fluent(key="search-characters-help", lang=lang) }}" aria-label="{{ fluent(key="search-characters", lang=lang) }}">
     </form>
-    {% if session_user %}<a class="btn btn-primary" href="/{{ lang }}/characters">{{ fluent(key="new-character", lang=lang) }}</a>{% endif %}
+    <a class="btn btn-primary" href="/{{ lang }}/characters">{{ fluent(key="new-character", lang=lang) }}</a>
 </div>
 {% if heroes %}
 <div class="hero-grid">{% include "_hero_cards.html" %}</div>

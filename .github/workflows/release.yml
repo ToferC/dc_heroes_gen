@@ -1,0 +1,62 @@
+# Builds the app for each system when a version tag (e.g. v1.0.0) is pushed, and attaches the
+# archives to a GitHub release for that tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, name: linux-x86_64 }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x86_64 }
+          # Cross-compiled on Apple silicon; tests run natively.
+          - { os: macos-latest, target: x86_64-apple-darwin, name: macos-intel }
+          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-apple-silicon }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release
+      - run: cargo build --release --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          dir=dc_heroes_gen-${{ matrix.name }}
+          mkdir "$dir"
+          cp README.md LICENSE "$dir"/
+          if [ "${{ runner.os }}" = Windows ]; then
+            cp target/${{ matrix.target }}/release/dc_heroes_gen.exe "$dir"/
+            7z a "$dir.zip" "$dir"
+          else
+            cp target/${{ matrix.target }}/release/dc_heroes_gen "$dir"/
+            tar czf "$dir.tar.gz" "$dir"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dc_heroes_gen-${{ matrix.name }}.*
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dc_heroes_gen-*
+          generate_release_notes: true

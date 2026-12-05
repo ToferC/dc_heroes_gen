@@ -1,75 +1,24 @@
+use actix_web::{get, web, HttpRequest};
 
-use actix_web::{web, get, HttpResponse, HttpRequest, Responder};
-use actix_identity::Identity;
-use crate::{AppData, generate_basic_context};
+use super::characters::{render, HandlerResult};
+use crate::{generate_basic_context, AppData};
 
+fn page(data: &AppData, lang: &str, req: &HttpRequest, template: &str) -> HandlerResult {
+    render(data, template, &generate_basic_context(lang, req.uri().path()))
+}
 
-pub async fn f404(
-    path: web::Path<String>,
-    data: web::Data<AppData>,
-     
-    req:HttpRequest,
-    id: Option<Identity>,
-) -> impl Responder {
-
-    let lang = path.into_inner();
-
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-
-    let uri_path = req.uri().path();
-    ctx.insert("path", &uri_path);
-
-    let rendered = data.tmpl.render("errors/404.html", &ctx).unwrap();
-    HttpResponse::Ok().body(rendered)
+/// Any path no route matches.
+pub async fn f404(data: web::Data<AppData>, req: HttpRequest) -> HandlerResult {
+    let lang = req.uri().path().split('/').nth(1).unwrap_or("en").to_owned();
+    page(&data, &lang, &req, "errors/404.html")
 }
 
 #[get("/{lang}/not_found")]
-pub async fn not_found(
-    path: web::Path<String>,
-    data: web::Data<AppData>,
-     
-    req:HttpRequest,
-    id: Option<Identity>,
-) -> impl Responder {
-
-    let lang = path.into_inner();
-
-    let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-
-    let rendered = data.tmpl.render("errors/not_found.html", &ctx).unwrap();
-    HttpResponse::Ok().body(rendered)
+pub async fn not_found(data: web::Data<AppData>, path: web::Path<String>, req: HttpRequest) -> HandlerResult {
+    page(&data, &path, &req, "errors/not_found.html")
 }
 
 #[get("/{lang}/internal_server_error")]
-pub async fn internal_server_error(
-    path: web::Path<String>,
-    data: web::Data<AppData>,
-     
-    req: HttpRequest,
-    id: Option<Identity>,
-) -> impl Responder {
-
-    let lang = path.into_inner();
-
-    let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-
-    let rendered = data.tmpl.render("errors/internal_server_error.html", &ctx).unwrap();
-    HttpResponse::Ok().body(rendered)
-}
-
-#[get("/{lang}/not_authorized")]
-pub async fn not_authorized(
-    path: web::Path<String>,
-    data: web::Data<AppData>,
-     
-    req:HttpRequest,
-    id: Option<Identity>,
-) -> impl Responder {
-
-    let lang = path.into_inner();
-
-    let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-
-    let rendered = data.tmpl.render("errors/not_authorized.html", &ctx).unwrap();
-    HttpResponse::Ok().body(rendered)
+pub async fn internal_server_error(data: web::Data<AppData>, path: web::Path<String>, req: HttpRequest) -> HandlerResult {
+    page(&data, &path, &req, "errors/internal_server_error.html")
 }

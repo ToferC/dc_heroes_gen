@@ -1,7 +1,5 @@
 
-use actix_web::http::StatusCode;
 use actix_web::{HttpResponse, ResponseError};
-use diesel::result::Error as DieselError;
 use serde::Deserialize;
 use std::fmt;
 
@@ -38,47 +36,30 @@ impl From<serde_html_form::de::Error> for CustomError {
     }
 }
 
-impl From<DieselError> for CustomError {
-    fn from(error: DieselError) -> CustomError {
-        match error {
-            DieselError::DatabaseError(_, err) => {
-                CustomError::new(409, err.message().to_string())
-            },
-            DieselError::NotFound => {
-                CustomError::new(404, "Record not found".to_string())
-            }
-            err => CustomError::new(500, format!("Unknown Diesel Error: {}", err)),
-        }
+impl From<std::io::Error> for CustomError {
+    fn from(error: std::io::Error) -> CustomError {
+        CustomError::new(500, format!("File error: {error}"))
     }
 }
 
-// Custom Error Codes
-// 404 page not found
+impl From<serde_json::Error> for CustomError {
+    fn from(error: serde_json::Error) -> CustomError {
+        CustomError::new(400, format!("Invalid character file: {error}"))
+    }
+}
 
 impl ResponseError for CustomError {
+    /// Bad input is reported as such; missing records and failures go to their error pages,
+    /// and failures are logged.
     fn error_response(&self) -> HttpResponse {
-        let status_code = match StatusCode::from_u16(self.error_status_code) {
-            Ok(status_code) => status_code,
-            Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        let page = match self.error_status_code {
+            400 => return HttpResponse::BadRequest().body(self.error_message.clone()),
+            404 => "/en/not_found",
+            _ => {
+                eprintln!("Error: {self}");
+                "/en/internal_server_error"
+            }
         };
-
-        match status_code.as_u16() {
-            400 => {
-                return HttpResponse::BadRequest().body(self.error_message.clone())
-            },
-            406 => {
-                return HttpResponse::Found().append_header(("Location","/en/not_authorized")).finish()
-            },
-            404 => {
-                return HttpResponse::Found().append_header(("Location","/en/not_found")).finish()
-            },
-            409 => {
-                return HttpResponse::Found().append_header(("Location","/en/internal_server_error")).finish()
-            },
-            i if i > 500 => {
-                return HttpResponse::Found().append_header(("Location","/en/internal_server_error")).finish()
-            },
-            _ => return HttpResponse::Found().append_header(("Location","/en/internal_server_error")).finish()
-        };
+        HttpResponse::Found().append_header(("Location", page)).finish()
     }
 }

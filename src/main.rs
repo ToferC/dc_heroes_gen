@@ -1,74 +1,45 @@
-use actix_web::{HttpServer, App, middleware, web};
-use dotenv::dotenv;
-use std::env;
-use actix_identity::IdentityMiddleware;
-use actix_web::cookie::Key;
-use actix_web_static_files;
+//! Runs the character generator on this computer and opens it in the browser.
+//!
+//! `PORT` picks the port (any free one otherwise), `DC_HEROES_DATA` the folder characters are
+//! saved in, and `DC_HEROES_NO_BROWSER` stops the browser opening.
 
-use dc_heroes_gen::APP_NAME;
-use dc_heroes_gen::handlers;
-use dc_heroes_gen::AppData;
-use dc_heroes_gen::database;
-use dc_heroes_gen::{session_middleware, templates};
+use std::net::TcpListener;
 
-// Setup for serving static files
+use actix_web::{middleware, web, App, HttpServer};
+
+use dc_heroes_gen::{graphql, handlers, store, templates, AppData, APP_NAME};
+
+// Static files compiled into the binary by build.rs.
 include!(concat!(env!("OUT_DIR"), "/generated.rs"));
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
+    env_logger::init_from_env(env_logger::Env::default().default_filter_or("warn"));
 
-    dotenv().ok();
-    std::env::set_var("RUST_LOG", "actix_web=info");
-    env_logger::init();
+    let dir = store::default_dir();
+    store::init(&dir).map_err(|e| std::io::Error::other(e.error_message))?;
 
-    let environment = env::var("ENVIRONMENT");
+    // Loopback only: the app is for this computer.
+    let port = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(0);
+    let listener = TcpListener::bind(("127.0.0.1", port))?;
+    let url = format!("http://{}/en", listener.local_addr()?);
 
-    let environment = match environment {
-        Ok(v) => v,
-        Err(_) => String::from("test"),
-    };
+    println!("{APP_NAME}\n  Open:       {url}\n  Characters: {}\n  Press Ctrl+C to stop.", dir.display());
+    if std::env::var_os("DC_HEROES_NO_BROWSER").is_none() && webbrowser::open(&url).is_err() {
+        println!("Could not open a browser; open the address above.");
+    }
 
-    // Platforms that assign PORT (Heroku, Render, Cloud Run) route to all interfaces;
-    // local runs stay on loopback. HOST overrides either.
-    let port = env::var("PORT").ok();
-    let host = env::var("HOST").unwrap_or_else(|_| String::from(if port.is_some() { "0.0.0.0" } else { "127.0.0.1" }));
-    let port = port.unwrap_or_else(|| String::from("8080"));
-
-    let cookie_secret = env::var("COOKIE_SECRET_KEY").expect("Unable to find secret key");
-
-    let cookie_secret_key: Key = Key::from(&cookie_secret.as_bytes());
-    
-    database::init();
-
-    let mailer = dc_heroes_gen::models::Mailer::from_env();
-
-    let google = handlers::GoogleConfig::from_env();
-
-    println!("Serving {} on {}:{}", APP_NAME, &host, &port);
-
+    let data = web::Data::new(AppData { tmpl: templates() });
+    let schema = web::Data::new(graphql::schema());
     HttpServer::new(move || {
-        let data = web::Data::new(AppData {
-            tmpl: templates(),
-            mailer: mailer.clone(),
-            google: google.clone(),
-        });
-
-        let generated = generate();
-
         App::new()
-            .app_data(web::Data::new(dc_heroes_gen::graphql::schema()))
             .wrap(middleware::Logger::default())
-            // Production runs behind HTTPS; send anyone arriving over HTTP there.
-            .wrap(middleware::Condition::new(environment == "production", middleware::from_fn(dc_heroes_gen::redirect_to_https)))
-            .configure(handlers::configure_services)
             .app_data(data.clone())
-            .service(actix_web_static_files::ResourceFiles::new(
-                "/static", generated,
-            ))
-            .wrap(IdentityMiddleware::default())
-            .wrap(session_middleware(cookie_secret_key.clone(), environment == "production"))
+            .app_data(schema.clone())
+            .configure(handlers::configure_services)
+            .service(actix_web_static_files::ResourceFiles::new("/static", generate()))
     })
-    .bind(format!("{}:{}", host, port))?
+    .listen(listener)?
     .run()
     .await
 }

@@ -2,9 +2,13 @@
 
 <img src="static/brand/logo.png" alt="Heroes Character Generator" width="380">
 
-Build, cost and share characters for the **DC Heroes RPG, 3rd edition**. The builder prices
+Build, cost and play characters for the **DC Heroes RPG, 3rd edition**. The builder prices
 every choice in Hero Points as you make it, checks it against the rules, and turns the result
 into a classic stat block you can read on any screen or paste into a forum post.
+
+It is a single program for Windows, macOS and Linux: run it and it opens in your browser.
+No account, database or internet connection is needed: page styles, scripts and fonts are
+built in, and characters are saved as files on your computer.
 
 ## Features
 
@@ -14,7 +18,9 @@ into a classic stat block you can read on any screen or paste into a forum post.
 - **Gadget designer** — gadgets and Omni-Gadgets with attributes (italic or not), powers,
   skills, AV/EV/Range, Ammo, drawbacks, Reliability and Hardened Defenses, each priced live.
 - **Bonuses and limitations** on powers and on gadget attributes and powers, with levels
-  (e.g. Power Burnout) and sized miscellaneous modifiers, each showing its Factor Cost change.
+  (e.g. Power Burnout), each showing its Factor Cost change. **Miscellaneous** bonuses and
+  limitations cover rules the catalog can't: give them a Factor Cost change, a Base Cost
+  change, or both, and a description that appears in the stat block.
 - **Rules built in** — the full Appendix D catalog (168 powers, 14 skills, advantages,
   drawbacks, bonuses and limitations), linking, Factor Cost modifiers, gadget Reliability,
   Omni-Gadgets and Initiative.
@@ -30,88 +36,76 @@ into a classic stat block you can read on any screen or paste into a forum post.
   the Attribute, with Unconscious/Dead and similar status), and spend or gain Hero Points, in
   a column beside the character sheet that stays in view as you scroll.
 - **GraphQL API** — the catalog, characters, stat blocks, cost quotes, and every builder and
-  play action, with the same validation and permissions as the web app.
-- **Hero gallery** — the home page shows public heroes as cards (image, name, alter ego,
-  Hero Points and creator), newest first, loading 36 more as you scroll. A character without
-  an image shows a shadowy figure — slight or muscular, male or female — chosen at creation.
-- **Sharing** — anyone can browse and search public characters; only a character's creator
-  can edit it; signed-in users can clone a public character into their own private copy.
+  play action, with the same validation as the app.
+- **Hero gallery** — the home page shows heroes as cards (image, name, alter ego and
+  Hero Points), newest first, loading 36 more as you scroll. A character without an image
+  shows a shadowy figure — slight or muscular, male or female — chosen at creation.
+- **Character images** — upload a PNG, JPEG, GIF or WebP portrait for the gallery, sheet and
+  printed sheet.
+- **Export, import and duplicate** — export a character as a single JSON file, image included,
+  to back it up or share it; importing one adds it as a new character; duplicating copies one
+  to start a variant.
 - **Search** by name, alter ego, or any power, skill, advantage or drawback.
-- **Accounts** through **Sign in with Google**, and optionally email registration with verification and password reset.
 - **English and French**, **light and dark** themes, **metric or imperial** units.
 
-## Quick start (Docker)
+## Install and run
+
+Download the file for your system from the
+[latest release](https://github.com/ToferC/dc_heroes_gen/releases/latest), unpack it and run
+`dc_heroes_gen` (`dc_heroes_gen.exe` on Windows). A console window shows the address and the
+characters folder, and the app opens in your browser. Close the console (or press Ctrl+C) to
+stop it.
+
+- **macOS:** the binary is not signed, so the first time right-click it, choose **Open**, then
+  **Open** again (or run `xattr -d com.apple.quarantine dc_heroes_gen`).
+- **Linux:** `chmod +x dc_heroes_gen` if needed.
+
+### Your characters
+
+Each character is one JSON file, named after it, in:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\DC Heroes Character Generator\data\characters` |
+| macOS | `~/Library/Application Support/DC-Heroes-Character-Generator/characters` |
+| Linux | `~/.local/share/dcheroescharactergenerator/characters` |
+
+Uploaded images are kept in an `images` folder inside it. Back up or sync that folder to keep
+them safe. Each file is written whole and then swapped in,
+so a crash never leaves half a file. To add someone else's character, use **Import** on the
+Characters page: it is added as a new character and never replaces one. A file copied
+straight into the folder is read the next time the app starts.
+
+### Settings
+
+| Variable | Purpose |
+|---|---|
+| `DC_HEROES_DATA` | Folder for character files, instead of the one above |
+| `PORT` | Port to serve on (default: any free port). The app only listens on this computer (`127.0.0.1`) |
+| `DC_HEROES_NO_BROWSER` | Set to anything to not open the browser |
+| `RUST_LOG` | Logging, e.g. `info` to log each request (default `warn`) |
+
+## Build from source
+
+Requires a recent stable Rust toolchain.
 
 ```sh
-cp .env.example .env        # then fill in the values described under Configuration
-docker compose up -d --build
-curl http://localhost:8080/health    # "ok" once the database answers
+cargo run --release
 ```
 
-Open <http://localhost:8080>. For plain-HTTP local use, set `ENVIRONMENT=test` in `.env`
-(see [Deployment](#deployment)).
+Templates, translations and `static/` are compiled into the binary, so it runs from any
+folder; rebuild after editing them.
 
-## Local development
+### Releases
 
-Requirements: a recent stable Rust toolchain, PostgreSQL, and `libpq-dev` (Debian/Ubuntu).
-
-```sh
-cp .env.example .env        # point DATABASE_URL at your Postgres
-cargo run                   # migrations run on startup; serves http://127.0.0.1:8080
-```
-
-- Templates are read at startup: restart after editing them.
-- Translations (`i18n/*/data_docs.ftl`) and `static/` are compiled into the binary: rebuild after
-  editing them (`touch src/lib.rs` if Cargo does not notice the change).
-- `diesel_cli` is only needed to create new migrations; existing ones are embedded and applied
-  automatically.
-
-## Configuration
-
-Set in `.env` (or the environment). The app refuses to start without the required ones.
-
-| Variable | Required | Purpose |
-|---|---|---|
-| `COOKIE_SECRET_KEY` | yes | Signs and encrypts the session cookie; 64+ characters (`openssl rand -hex 32`) |
-| `DATABASE_URL` | yes* | Postgres connection URL (*Docker Compose builds it from `POSTGRES_*`) |
-| `SENDGRID_API_KEY` | no | Sends verification and password-reset emails. With `EMAIL_FROM`, turns on email registration, sign-in and password reset; without them those pages do not exist and accounts come from Google sign-in alone |
-| `EMAIL_FROM` | with `SENDGRID_API_KEY` | Sender address for those emails; it must be a verified Single Sender or on an authenticated domain in SendGrid (Settings → Sender Authentication), or SendGrid rejects the email |
-| `APP_URL` | no | Public address used in email links, e.g. `https://your-app.herokuapp.com`; default `http://localhost:8080` |
-| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | Admin account created on first start (password 12+ characters). Without email, the admin signs in with the Google account for `ADMIN_EMAIL` |
-| `ENVIRONMENT` | no | `production` marks the session cookie Secure (HTTPS only) and redirects requests a proxy marks as HTTP (`X-Forwarded-Proto: http`, as on Heroku) to HTTPS. Anything else also creates a demo user whose password is in the source code, so never deploy publicly without `production` |
-| `HOST`, `PORT` | no | Listening address; default `127.0.0.1:8080`, or all interfaces (`0.0.0.0`) when the platform sets `PORT`, as Heroku does |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Docker only | Database credentials for Docker Compose; use a URL-safe password |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | no | Enable Sign in with Google; without all three the button is hidden |
-
-### Sign in with Google
-
-1. In Google Cloud Console, create an OAuth client of type *Web application*.
-2. Add `https://<your-domain>/auth/google/callback` as an authorized redirect URI
-   (`http://localhost:8080/auth/google/callback` for local testing).
-3. Set the three `GOOGLE_*` variables, with `GOOGLE_REDIRECT_URL` matching step 2.
-
-Google accounts are matched by Google ID, then by verified email. Linking to an account whose
-email was never verified clears its password, so nobody can keep an account registered under
-someone else's address.
-
-## Deployment
-
-- The Docker image is a two-stage build: a slim Debian runtime with only `libpq5`, `libssl3`,
-  CA certificates and `curl`, running as a non-root user, with a health check on `/health`
-  (200 `ok`, or 503 when the database is unavailable).
-- Docker Compose runs Postgres 16 with a persistent `db-data` volume and starts the app once the
-  database is healthy. The database port is not exposed outside the containers.
-- **Serve over HTTPS.** The image defaults to `ENVIRONMENT=production`, so the session cookie is
-  only sent over HTTPS. Put a reverse proxy (Caddy, nginx) or your platform's load balancer in
-  front of port 8080.
-- Docker Hub rate-limits anonymous image pulls; log in or use a registry mirror in CI.
+Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which builds for Windows,
+macOS (Intel and Apple silicon) and Linux and attaches the archives to a GitHub release.
 
 ## GraphQL API
 
 `POST /graphql` with a JSON body runs queries and mutations; `GET /graphql` opens GraphiQL to
-explore the schema. Requests use the same session cookie as the web app: reads follow the
-web rules (public characters for everyone, private ones for their creator), and mutations
-need a signed-in creator. Non-JSON POSTs are refused.
+explore the schema. Non-JSON POSTs are refused, so other web pages cannot change characters
+through the local server.
 
 ```graphql
 query {
@@ -130,18 +124,13 @@ mutation {
 }
 ```
 
-Errors carry an `extensions.code`: `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND` or `BAD_REQUEST`.
+Errors carry an `extensions.code`: `NOT_FOUND`, `BAD_REQUEST` or `INTERNAL`.
 
 ## Tests
 
 ```sh
-cargo test                        # rules engine, stat block and model unit tests
-cargo test -- --include-ignored   # plus database, HTTP access-control and Google sign-in tests
+cargo test    # rules engine and model unit tests, and the app over HTTP with a temporary folder
 ```
-
-The ignored tests need a Postgres database and the variables in `.env`. They include an
-end-to-end run of Sign in with Google against a fake identity provider that signs real ID
-tokens with a test-only key (`tests/fixtures/`).
 
 ## Project layout
 
@@ -153,13 +142,15 @@ src/
     cost.rs      character costing, linking, subskills, Initiative
     gadget.rs    gadgets, Reliability, Omni-Gadgets, laboratories
     benchmark.rs Benchmark APs and real-world descriptions (metric and imperial)
-  models/      Diesel models: users, characters, traits, gadgets, stat block
-  handlers/    Actix handlers: builder, characters, accounts, Google sign-in, health
-  auth.rs      signed-in user extractor
-templates/     Tera templates (htmx + Bootstrap)
+  models/      characters, traits, gadgets, stat block
+  store.rs     JSON files, one per character, held in memory
+  handlers/    Actix handlers: builder, characters, play, import and export
+  graphql.rs   GraphQL API
+  main.rs      desktop launcher: free port, browser, data folder
+templates/     Tera templates (htmx + Bootstrap), compiled in
+static/        images, scripts, and vendor/ (htmx, Bootstrap, MDB, Roboto), compiled in
 i18n/          Fluent translations (en, fr)
-migrations/    database migrations, applied at startup
-tests/         database, HTTP and Google sign-in tests
+tests/         the app over HTTP
 docs/PLAN.md   implementation plan and roadmap
 ```
 
@@ -176,8 +167,9 @@ Where the rulebook is ambiguous or inconsistent, the app follows these choices:
 - **Initiative** — DEX + INT + INFL, +2 for Lightning Reflexes, +2 for Martial Artist, plus
   Superspeed APs.
 - **Gadgets** — powers and skills on gadgets cannot be linked; Omni-Gadgets include Reliability.
-- **Miscellaneous bonuses and limitations** — you enter their size (up to 10); limitations
-  subtract it from the Factor Cost, bonuses add it. Skills take no bonuses or limitations.
+- **Miscellaneous bonuses and limitations** — you enter a Factor Cost change (up to 10) and
+  optionally a Base Cost change (up to 250); limitations subtract them, bonuses add them. The
+  Base Cost does not drop below 0. Skills take no bonuses or limitations.
 - **Hero Points for play** — if not set, the stat block shows Hero Points left after design.
 - **Current Condition** — each of BODY, MIND and SPIRIT starts at its APs and drops with damage;
   at 0 or below the character is down (Unconscious for BODY), and at minus the APs or below it is

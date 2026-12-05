@@ -9,50 +9,34 @@ build = "build.rs"
 [dependencies]
 # Web
 actix-web = "4"
-actix-service = "2.0.2"
-actix-identity = "0.6.0"
-actix-session = { version = "0.8.0", features = ["cookie-session"] }
 actix-web-static-files = "4.0"
 static-files = "0.2.1"
 
-# database and data
-diesel = { version = "2.1.4", features = ["postgres", "extras", "uuid", "r2d2", "chrono", "64-column-tables"]}
-diesel_migrations = "2.1.0"
-r2d2 = "0.8.9"
-lazy_static = "1.4"
-shrinkwraprs = "0.3"
-diesel-derive-enum = { version = "2.1.0", features = ["postgres"]}
-
-dotenv = "0.15.0"
-chrono = {version = "0.4.31", features = ["serde"] }
-serde = "1.0.136"
-serde_derive = "1.0.136"
-derive_more = "0.99.8"
+# Data: one JSON file per character
+chrono = { version = "0.4.31", features = ["serde"] }
+serde = { version = "1.0.136", features = ["derive"] }
 serde_json = "1.0.78"
+base64 = "0.22"
 serde_html_form = "0.2"
-rust-argon2 = "1.0.0"
+directories = "5"
 rand = "0.8.4"
-regex = "1.5.5"
 env_logger = "0.9.0"
 
-# templating
+# Desktop: open the app in the default browser
+webbrowser = "1"
+
+# templating, compiled into the binary
 tera = "1.19.1"
 tera-text-filters = "1.0"
+include_dir = "0.7"
 Inflector = "0.11.4"
 
 # localization
 fluent-templates = { version = "*", features = ["tera"] }
-deepl-api = { git = "https://github.com/ToferC/deepl-api-rs.git", branch="master" }
 
 # GraphQL API
 async-graphql = { version = "7", features = ["uuid"] }
 async-graphql-actix-web = "7"
-
-# sign in with Google (OpenID Connect)
-openidconnect = "4.1"
-
-# email
-sendgrid = { version = "0.19.2", features = ["async"] }
 
 [dependencies.uuid]
 version = "1.6.1"
@@ -68,3 +52,4 @@ static-files = "0.2.1"
 
 [dev-dependencies]
 actix-http = "3"
+tempfile = "3"

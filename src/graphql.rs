@@ -1,26 +1,22 @@
 //! GraphQL API at `/graphql` (POST to query; GET serves GraphiQL).
 //!
-//! Reads follow the web app's rules: public characters are visible to everyone, private ones
-//! only to their creator. Mutations need a signed-in session (the same cookie as the web app)
-//! and only a character's creator may change it. All writes go through the model layer, so
-//! the same validation applies.
+//! All writes go through the model layer, so the web app's validation applies.
 
 use actix_web::{get, http::header, post, web, HttpRequest, HttpResponse};
 use async_graphql::http::GraphiQLSource;
 use async_graphql::{
-    Context, EmptySubscription, Enum, Error, ErrorExtensions, InputObject, Json, Object, Result, Schema,
+    EmptySubscription, Enum, Error, ErrorExtensions, InputObject, Json, Object, Result, Schema,
     SimpleObject,
 };
 use async_graphql_actix_web::{GraphQLRequest, GraphQLResponse};
 use uuid::Uuid;
 
-use crate::auth::CurrentUser;
 use crate::errors::CustomError;
 use crate::handlers::characters::{catalog_name, new_trait};
-use crate::handlers::modifiers::to_pick;
-use crate::models::{Figure, 
-    Character, CharacterData, CharacterGadget, CharacterSheet, Json as DbJson, Trait, TraitData, TraitKind,
-    User, MAX_DAMAGE, MAX_HERO_POINTS,
+use crate::handlers::modifiers::{to_pick, MiscFields};
+use crate::models::{
+    Character, CharacterData, CharacterGadget, CharacterSheet, Figure, Trait, TraitData, TraitKind,
+    MAX_DAMAGE, MAX_HERO_POINTS,
 };
 use crate::rules::benchmark::{self, Units};
 use crate::rules::catalog::{self, Value};
@@ -35,14 +31,10 @@ pub fn schema() -> ApiSchema {
     Schema::build(QueryRoot, MutationRoot, EmptySubscription).limit_depth(12).limit_complexity(5_000).finish()
 }
 
-/// The signed-in user, if any.
-struct Viewer(Option<User>);
-
 fn gql(error: CustomError) -> Error {
     let code = match error.error_status_code {
         400 => "BAD_REQUEST",
         404 => "NOT_FOUND",
-        406 => "FORBIDDEN",
         _ => "INTERNAL",
     };
     Error::new(error.error_message).extend_with(|_, e| e.set("code", code))
@@ -58,38 +50,8 @@ impl<T> OrGql<T> for std::result::Result<T, CustomError> {
     }
 }
 
-fn viewer<'a>(ctx: &'a Context<'_>) -> Option<&'a User> {
-    ctx.data_opt::<Viewer>().and_then(|v| v.0.as_ref())
-}
-
-fn signed_in<'a>(ctx: &'a Context<'_>) -> Result<&'a User> {
-    viewer(ctx).ok_or_else(|| Error::new("Log in required").extend_with(|_, e| e.set("code", "UNAUTHENTICATED")))
-}
-
-fn is_owner(ctx: &Context<'_>, character: &Character) -> bool {
-    viewer(ctx).is_some_and(|u| u.id == character.owner_id)
-}
-
-/// The sheet, if the viewer may see it (private characters read as not found).
-fn visible(ctx: &Context<'_>, slug: &str) -> Result<CharacterSheet> {
-    let sheet = CharacterSheet::load(slug).or_gql()?;
-    match sheet.character.data.public || is_owner(ctx, &sheet.character) {
-        true => Ok(sheet),
-        false => Err(gql(CustomError::new(404, "Record not found".to_owned()))),
-    }
-}
-
-/// The character, if the viewer created it.
-fn owned(ctx: &Context<'_>, character: Character) -> Result<Character> {
-    signed_in(ctx)?;
-    match is_owner(ctx, &character) {
-        true => Ok(character),
-        false => Err(gql(CustomError::new(406, "Not authorized".to_owned()))),
-    }
-}
-
-fn owned_slug(ctx: &Context<'_>, slug: &str) -> Result<Character> {
-    owned(ctx, Character::get_by_slug(slug).or_gql()?)
+fn character(slug: &str) -> Result<Character> {
+    Character::get_by_slug(slug).or_gql()
 }
 
 fn sheet(slug: &str) -> Result<CharacterObject> {
@@ -240,6 +202,10 @@ struct Modifier {
     level: Option<String>,
     /// Factor Cost change for a miscellaneous bonus (positive) or limitation (negative).
     value: Option<i32>,
+    /// Base Cost change for a miscellaneous bonus (positive) or limitation (negative).
+    base_cost: Option<i32>,
+    /// What a miscellaneous bonus or limitation is, and why it costs what it does.
+    note: String,
 }
 
 struct TraitObject(Trait, cost::Attributes);
@@ -279,8 +245,8 @@ impl TraitObject {
         &self.0.data.notes
     }
     async fn modifiers(&self) -> Vec<Modifier> {
-        self.0.data.modifiers.0.iter()
-            .map(|m| Modifier { name: m.name.clone(), level: m.level.clone(), value: m.value })
+        self.0.data.modifiers.iter()
+            .map(|m| Modifier { name: m.name.clone(), level: m.level.clone(), value: m.value, base_cost: m.base_cost, note: m.note.clone() })
             .collect()
     }
     /// Hero Points for this trait (negative for drawbacks), if complete.
@@ -309,23 +275,23 @@ impl GadgetObject {
         self.0.id
     }
     async fn name(&self) -> &str {
-        self.0.design.0.name()
+        self.0.design.name()
     }
     /// Stat block form, e.g. "Machinegun [Body: 6, AV: 5, ..., R#: 2]".
     async fn summary(&self) -> String {
-        self.0.design.0.summary()
+        self.0.design.summary()
     }
     async fn hero_points(&self) -> i32 {
-        gadget_cost(&self.0.design.0, &mut vec![])
+        gadget_cost(&self.0.design, &mut vec![])
     }
     async fn warnings(&self) -> Vec<String> {
         let mut warnings = vec![];
-        gadget_cost(&self.0.design.0, &mut warnings);
+        gadget_cost(&self.0.design, &mut warnings);
         warnings
     }
     /// The full design, in the same JSON shape `addGadget` and `updateGadget` take.
     async fn design(&self) -> Json<GadgetDesign> {
-        Json(self.0.design.0.clone())
+        Json(self.0.design.clone())
     }
 }
 
@@ -360,15 +326,13 @@ impl CharacterObject {
     async fn personality(&self) -> &str {
         &self.0.character.data.personality
     }
-    async fn image_url(&self) -> Option<&str> {
-        self.0.character.data.image_url.as_deref()
+    /// The uploaded image's address on this server, if there is one.
+    async fn image_url(&self) -> Option<String> {
+        self.0.character.image.as_ref().map(|name| format!("/images/{name}"))
     }
     /// The default art shown when there is no image.
     async fn figure(&self) -> Figure {
         self.0.character.data.figure
-    }
-    async fn public(&self) -> bool {
-        self.0.character.data.public
     }
     async fn budget(&self) -> i32 {
         self.0.character.data.budget
@@ -542,33 +506,17 @@ pub struct QueryRoot;
 
 #[Object]
 impl QueryRoot {
-    /// The signed-in user's name, if any.
-    async fn viewer(&self, ctx: &Context<'_>) -> Option<String> {
-        viewer(ctx).map(|u| u.user_name.clone())
+    async fn character(&self, slug: String) -> Result<CharacterObject> {
+        sheet(&slug)
     }
 
-    /// A character the viewer may see.
-    async fn character(&self, ctx: &Context<'_>, slug: String) -> Result<CharacterObject> {
-        Ok(CharacterObject(visible(ctx, &slug)?))
-    }
-
-    /// Characters the viewer may see: their own (`mine`), public ones, or those whose name,
-    /// alter ego or any trait matches `search`.
-    async fn characters(
-        &self,
-        ctx: &Context<'_>,
-        search: Option<String>,
-        #[graphql(default)] mine: bool,
-    ) -> Result<Vec<CharacterObject>> {
-        let viewer_id = viewer(ctx).map(|u| u.id);
-        let found = match (search.as_deref().map(str::trim).filter(|s| !s.is_empty()), mine) {
-            (Some(text), _) => Character::search(&text.chars().take(100).collect::<String>(), viewer_id),
-            (None, true) => Character::for_owner(signed_in(ctx)?.id),
-            (None, false) => Character::public(),
-        }
-        .or_gql()?;
-        let found = found.into_iter().filter(|c| !mine || Some(c.owner_id) == viewer_id).collect();
-        Ok(CharacterSheet::load_all(found).or_gql()?.into_iter().map(CharacterObject).collect())
+    /// Every character by name, or those whose name, alter ego or any trait matches `search`.
+    async fn characters(&self, search: Option<String>) -> Result<Vec<CharacterObject>> {
+        let found = match search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(text) => CharacterSheet::search(&text.chars().take(100).collect::<String>()),
+            None => CharacterSheet::all(),
+        };
+        Ok(found.or_gql()?.into_iter().map(CharacterObject).collect())
     }
 
     /// Costs a character design without saving it. `build` is the rules engine's Build as JSON:
@@ -665,9 +613,7 @@ struct CharacterInput {
     background: Option<String>,
     description: Option<String>,
     personality: Option<String>,
-    image_url: Option<String>,
     figure: Option<Figure>,
-    public: Option<bool>,
     budget: Option<i32>,
     wealth: Option<i32>,
     attributes: Option<AttributesInput>,
@@ -677,8 +623,12 @@ struct CharacterInput {
 struct ModifierInput {
     name: String,
     level: Option<String>,
-    /// For miscellaneous bonuses and limitations: how much they change the Factor Cost (1-10).
+    /// For miscellaneous bonuses and limitations: how much they change the Factor Cost (0-10).
     size: Option<i32>,
+    /// For miscellaneous bonuses and limitations: how much they change the Base Cost (0-250).
+    base_size: Option<i32>,
+    /// For miscellaneous bonuses and limitations: what they are, and why they cost what they do.
+    note: Option<String>,
 }
 
 /// Fields to change; omitted fields keep their values.
@@ -707,11 +657,7 @@ fn apply_character(data: &mut CharacterData, input: CharacterInput) {
     set(&mut data.background, input.background);
     set(&mut data.description, input.description);
     set(&mut data.personality, input.personality);
-    if let Some(url) = input.image_url {
-        data.image_url = Some(url);
-    }
     data.figure = input.figure.unwrap_or(data.figure);
-    data.public = input.public.unwrap_or(data.public);
     data.budget = input.budget.unwrap_or(data.budget);
     data.wealth = input.wealth.unwrap_or(data.wealth);
     if let Some(a) = input.attributes {
@@ -726,16 +672,9 @@ fn apply_character(data: &mut CharacterData, input: CharacterInput) {
     }
 }
 
-fn owned_trait(ctx: &Context<'_>, id: Uuid) -> Result<(Trait, Character)> {
-    let t = Trait::get_by_id(id).or_gql()?;
-    let character = owned(ctx, Character::get_by_id(t.character_id).or_gql()?)?;
-    Ok((t, character))
-}
-
-fn owned_gadget(ctx: &Context<'_>, id: Uuid) -> Result<(CharacterGadget, Character)> {
-    let gadget = CharacterGadget::get_by_id(id).or_gql()?;
-    let character = owned(ctx, Character::get_by_id(gadget.character_id).or_gql()?)?;
-    Ok((gadget, character))
+/// The trait's or gadget's character, as a sheet.
+fn owner_sheet(character_id: Uuid) -> Result<CharacterObject> {
+    sheet(&Character::get_by_id(character_id).or_gql()?.slug)
 }
 
 // ---- Mutations ----
@@ -744,41 +683,41 @@ pub struct MutationRoot;
 
 #[Object]
 impl MutationRoot {
-    async fn create_character(&self, ctx: &Context<'_>, name: String) -> Result<CharacterObject> {
-        let character = Character::create(signed_in(ctx)?.id, &CharacterData::new(&name)).or_gql()?;
+    async fn create_character(&self, name: String) -> Result<CharacterObject> {
+        let character = Character::create(&CharacterData::new(&name)).or_gql()?;
         sheet(&character.slug)
     }
 
-    async fn update_character(&self, ctx: &Context<'_>, slug: String, input: CharacterInput) -> Result<CharacterObject> {
-        let character = owned_slug(ctx, &slug)?;
+    async fn update_character(&self, slug: String, input: CharacterInput) -> Result<CharacterObject> {
+        let character = character(&slug)?;
         let mut data = character.data.clone();
         apply_character(&mut data, input);
-        Character::update(character.id, &data.normalized()).or_gql()?;
+        Character::update(character.id, &data).or_gql()?;
         sheet(&slug)
     }
 
-    async fn delete_character(&self, ctx: &Context<'_>, slug: String) -> Result<bool> {
-        let character = owned_slug(ctx, &slug)?;
-        Ok(Character::delete(character.id).or_gql()? > 0)
+    async fn delete_character(&self, slug: String) -> Result<bool> {
+        let character = character(&slug)?;
+        Character::delete(character.id).or_gql()?;
+        Ok(true)
     }
 
-    /// Copies a public character (or one of your own) into a new private character you own.
-    async fn clone_character(&self, ctx: &Context<'_>, slug: String) -> Result<CharacterObject> {
-        let user = signed_in(ctx)?;
-        let copy = visible(ctx, &slug)?.clone_for(user.id).or_gql()?;
+    /// Copies a character, its traits and gadgets as a new character.
+    async fn duplicate_character(&self, slug: String) -> Result<CharacterObject> {
+        let copy = CharacterSheet::load(&slug).or_gql()?.duplicate().or_gql()?;
         sheet(&copy.slug)
     }
 
-    async fn add_trait(&self, ctx: &Context<'_>, slug: String, kind: GqlTraitKind, name: String) -> Result<CharacterObject> {
-        let character = owned_slug(ctx, &slug)?;
+    async fn add_trait(&self, slug: String, kind: GqlTraitKind, name: String) -> Result<CharacterObject> {
+        let character = character(&slug)?;
         let name = catalog_name(kind.into(), &name)
             .ok_or_else(|| gql(CustomError::new(400, format!("Not in the rules catalog: {}", name.trim()))))?;
         Trait::create(character.id, &new_trait(kind.into(), name)).or_gql()?;
         sheet(&slug)
     }
 
-    async fn update_trait(&self, ctx: &Context<'_>, id: Uuid, input: TraitInput) -> Result<CharacterObject> {
-        let (t, character) = owned_trait(ctx, id)?;
+    async fn update_trait(&self, id: Uuid, input: TraitInput) -> Result<CharacterObject> {
+        let t = Trait::get_by_id(id).or_gql()?;
         let mut data: TraitData = t.data;
         data.aps = input.aps.unwrap_or(data.aps);
         data.linked = input.linked.unwrap_or(data.linked);
@@ -794,62 +733,61 @@ impl MutationRoot {
             if data.kind != TraitKind::Power {
                 return Err(gql(CustomError::new(400, "Bonuses and Limitations apply only to Powers".to_owned())));
             }
-            data.modifiers = DbJson(modifiers.into_iter().map(|m| to_pick(&m.name, m.level, m.size)).collect::<std::result::Result<_, _>>().or_gql()?);
+            data.modifiers = modifiers.into_iter().map(|m| to_pick(&m.name, MiscFields { level: m.level, size: m.size, base: m.base_size, note: m.note })).collect::<std::result::Result<_, _>>().or_gql()?;
         }
         Trait::update(id, &data).or_gql()?;
-        sheet(&character.slug)
+        owner_sheet(t.character_id)
     }
 
-    async fn delete_trait(&self, ctx: &Context<'_>, id: Uuid) -> Result<CharacterObject> {
-        let (_, character) = owned_trait(ctx, id)?;
+    async fn delete_trait(&self, id: Uuid) -> Result<CharacterObject> {
+        let t = Trait::get_by_id(id).or_gql()?;
         Trait::delete(id).or_gql()?;
-        sheet(&character.slug)
+        owner_sheet(t.character_id)
     }
 
     /// Adds a gadget from its design JSON (see `Gadget.design`).
-    async fn add_gadget(&self, ctx: &Context<'_>, slug: String, design: Json<GadgetDesign>) -> Result<CharacterObject> {
-        let character = owned_slug(ctx, &slug)?;
+    async fn add_gadget(&self, slug: String, design: Json<GadgetDesign>) -> Result<CharacterObject> {
+        let character = character(&slug)?;
         CharacterGadget::create(character.id, design.0).or_gql()?;
         sheet(&slug)
     }
 
-    async fn update_gadget(&self, ctx: &Context<'_>, id: Uuid, design: Json<GadgetDesign>) -> Result<CharacterObject> {
-        let (_, character) = owned_gadget(ctx, id)?;
+    async fn update_gadget(&self, id: Uuid, design: Json<GadgetDesign>) -> Result<CharacterObject> {
+        let gadget = CharacterGadget::get_by_id(id).or_gql()?;
         CharacterGadget::update(id, design.0).or_gql()?;
-        sheet(&character.slug)
+        owner_sheet(gadget.character_id)
     }
 
-    async fn delete_gadget(&self, ctx: &Context<'_>, id: Uuid) -> Result<CharacterObject> {
-        let (_, character) = owned_gadget(ctx, id)?;
+    async fn delete_gadget(&self, id: Uuid) -> Result<CharacterObject> {
+        let gadget = CharacterGadget::get_by_id(id).or_gql()?;
         CharacterGadget::delete(id).or_gql()?;
-        sheet(&character.slug)
+        owner_sheet(gadget.character_id)
     }
 
     /// Play: changes damage on one track by `delta` RAPs (negative heals).
-    async fn take_damage(&self, ctx: &Context<'_>, slug: String, track: GqlTrack, delta: i32) -> Result<CharacterObject> {
-        let character = owned_slug(ctx, &slug)?;
+    async fn take_damage(&self, slug: String, track: GqlTrack, delta: i32) -> Result<CharacterObject> {
+        let character = character(&slug)?;
         let damage = character.damage.get(track.into()).saturating_add(delta).clamp(0, MAX_DAMAGE);
         Character::set_damage(character.id, track.into(), damage).or_gql()?;
         sheet(&slug)
     }
 
     /// Play: sets damage on one track.
-    async fn set_damage(&self, ctx: &Context<'_>, slug: String, track: GqlTrack, damage: i32) -> Result<CharacterObject> {
-        let character = owned_slug(ctx, &slug)?;
+    async fn set_damage(&self, slug: String, track: GqlTrack, damage: i32) -> Result<CharacterObject> {
+        let character = character(&slug)?;
         Character::set_damage(character.id, track.into(), damage).or_gql()?;
         sheet(&slug)
     }
 
     /// Play: clears damage on every track.
-    async fn recover(&self, ctx: &Context<'_>, slug: String) -> Result<CharacterObject> {
-        let character = owned_slug(ctx, &slug)?;
+    async fn recover(&self, slug: String) -> Result<CharacterObject> {
+        let character = character(&slug)?;
         Character::recover(character.id).or_gql()?;
         sheet(&slug)
     }
 
     /// Play: changes Hero Points by `delta` (negative spends), not below 0.
-    async fn adjust_hero_points(&self, ctx: &Context<'_>, slug: String, delta: i32) -> Result<CharacterObject> {
-        owned_slug(ctx, &slug)?;
+    async fn adjust_hero_points(&self, slug: String, delta: i32) -> Result<CharacterObject> {
         let current = CharacterSheet::load(&slug).or_gql()?;
         let value = current.hero_points().saturating_add(delta).clamp(0, MAX_HERO_POINTS);
         Character::set_hero_points(current.character.id, value).or_gql()?;
@@ -857,19 +795,18 @@ impl MutationRoot {
     }
 
     /// Play: sets Hero Points.
-    async fn set_hero_points(&self, ctx: &Context<'_>, slug: String, hero_points: i32) -> Result<CharacterObject> {
-        let character = owned_slug(ctx, &slug)?;
+    async fn set_hero_points(&self, slug: String, hero_points: i32) -> Result<CharacterObject> {
+        let character = character(&slug)?;
         Character::set_hero_points(character.id, hero_points).or_gql()?;
         sheet(&slug)
     }
 }
 
-/// Mutations only arrive as JSON POSTs: browsers cannot send those cross-site without a CORS
-/// preflight, on top of the SameSite session cookie.
+/// Requests only arrive as JSON POSTs: browsers cannot send those cross-site without a CORS
+/// preflight, so other web pages cannot change characters through the local server.
 #[post("/graphql")]
 pub async fn graphql(
     schema: web::Data<ApiSchema>,
-    user: Option<CurrentUser>,
     http: HttpRequest,
     request: GraphQLRequest,
 ) -> std::result::Result<GraphQLResponse, actix_web::Error> {
@@ -879,7 +816,7 @@ pub async fn graphql(
     if !json {
         return Err(actix_web::error::ErrorUnsupportedMediaType("Send GraphQL requests as application/json"));
     }
-    let request = request.into_inner().data(Viewer(user.map(|u| u.0)));
+    let request = request.into_inner();
     Ok(schema.execute(request).await.into())
 }
 
@@ -903,7 +840,7 @@ mod tests {
     }
 
     #[actix_web::test]
-    async fn quotes_without_a_database_or_session() {
+    async fn quotes_without_a_store() {
         let response = schema()
             .execute(r#"{ quote(build: {budget: 450, wealth: 5, abilities: [{kind: "Power", name: "Energy Blast", aps: 8}]})
                 { spent budget items { label heroPoints } } }"#)
@@ -915,9 +852,7 @@ mod tests {
     }
 
     #[actix_web::test]
-    async fn mutations_need_a_session_and_catalog_queries_do_not() {
-        let response = schema().execute(r#"mutation { createCharacter(name: "X") { slug } }"#).await;
-        assert_eq!(response.errors[0].message, "Log in required");
+    async fn catalog_queries_need_no_store() {
         let response = schema().execute(r#"{ powers(search: "flight") { name factorCost link } }"#).await;
         assert_eq!(response.data.into_json().unwrap()["powers"][0]["factorCost"], 3);
     }

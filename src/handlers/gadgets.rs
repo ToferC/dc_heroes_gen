@@ -2,15 +2,13 @@
 //! `change`, and the add/remove buttons submit an `action`. Every response returns the
 //! gadget card plus the Hero Point budget bar out of band.
 
-use actix_identity::Identity;
 use actix_web::{delete, post, web, HttpRequest};
 use serde::{Deserialize, Serialize};
 use tera::Context;
 use uuid::Uuid;
 
-use super::characters::{insert_budget, owned, render, HandlerResult};
+use super::characters::{insert_budget, render, HandlerResult};
 use super::modifiers::{self, insert_modifier_choices, modifier_row, ModifierRow};
-use crate::auth::CurrentUser;
 use crate::errors::CustomError;
 use crate::models::{Character, CharacterGadget, CharacterSheet};
 use crate::rules::catalog::{self, Attribute, Value};
@@ -69,7 +67,7 @@ pub struct GadgetForm {
     new_ability: String,
     #[serde(default)]
     new_drawback: String,
-    /// Bonus and limitation rows: owner (`attr:<row>` or `ab:<row>`), name, level, size.
+    /// Bonus and limitation rows: owner (`attr:<row>` or `ab:<row>`), name, level, sizes, note.
     #[serde(default)]
     mod_owner: Vec<String>,
     #[serde(default)]
@@ -78,6 +76,10 @@ pub struct GadgetForm {
     mod_level: Vec<String>,
     #[serde(default)]
     mod_value: Vec<String>,
+    #[serde(default)]
+    mod_base: Vec<String>,
+    #[serde(default)]
+    mod_note: Vec<String>,
     /// For `add_modifier`: the row it goes on and its name.
     #[serde(default)]
     new_modifier_owner: String,
@@ -133,7 +135,9 @@ pub fn apply(form: GadgetForm, stored: &GadgetDesign) -> Result<GadgetDesign, Cu
         GadgetDesign::Standard(g) => {
             // Bonuses and limitations, edited first so they then move with their rows.
             let mut modifiers: Vec<(String, Pick)> = form.mod_owner.iter().cloned()
-                .zip(modifiers::parse_rows(&form.mod_name, &form.mod_level, &form.mod_value)?)
+                .zip(modifiers::parse_rows(modifiers::Columns {
+                    names: &form.mod_name, levels: &form.mod_level, values: &form.mod_value, bases: &form.mod_base, notes: &form.mod_note,
+                })?)
                 .collect();
             if let Some(i) = modifiers::removed_row(action).filter(|i| *i < modifiers.len()) {
                 modifiers.remove(i);
@@ -167,6 +171,7 @@ pub fn apply(form: GadgetForm, stored: &GadgetDesign) -> Result<GadgetDesign, Cu
                     level: form.dr_level.get(i).filter(|l| !l.is_empty()).cloned(),
                     value: optional_number("Value", form.dr_value.get(i).map_or("", String::as_str))?
                         .map(|v| i32::try_from(v).unwrap_or(i32::MAX)),
+                    ..Default::default()
                 }))
                 .collect::<Result<Vec<_>, CustomError>>()?;
 
@@ -182,7 +187,7 @@ pub fn apply(form: GadgetForm, stored: &GadgetDesign) -> Result<GadgetDesign, Cu
                 "add_drawback" => {
                     let def = catalog::drawback(&form.new_drawback)
                         .ok_or_else(|| bad_request(format!("Not a drawback: {}", form.new_drawback.trim())))?;
-                    drawbacks.push(Pick { name: def.name.to_owned(), level: None, value: None });
+                    drawbacks.push(Pick { name: def.name.to_owned(), level: None, value: None, ..Default::default() });
                 }
                 _ => {}
             }
@@ -243,7 +248,7 @@ pub(super) struct GadgetView<'a> {
 }
 
 pub(super) fn gadget_view(g: &CharacterGadget) -> GadgetView<'_> {
-    let design = &g.design.0;
+    let design = &g.design;
     let mut warnings = vec![];
     let hero_points = gadget_cost(design, &mut warnings);
     let drawbacks = match design {
@@ -311,14 +316,12 @@ pub struct NewGadgetForm {
 pub async fn add_gadget(
     data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
     form: web::Form<NewGadgetForm>,
 ) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let character = owned(&user, Character::get_by_slug(&slug)?)?;
+    let ctx = generate_basic_context(&lang, req.uri().path());
+    let character = Character::get_by_slug(&slug)?;
     let name = form.name.trim().to_owned();
     let design = match form.omni.is_some() {
         true => GadgetDesign::Omni(OmniGadget { name, aps: 5, reliability: 5, ranges: vec![OmniRange::A] }),
@@ -334,10 +337,10 @@ pub async fn add_gadget(
     gadget_response(&data, ctx, &character, Some(created.id))
 }
 
-/// The gadget and its character, if `user` may edit them.
-fn owned_gadget(user: &CurrentUser, gadget_id: Uuid) -> Result<(CharacterGadget, Character), CustomError> {
+/// The gadget and its character.
+fn gadget_and_character(gadget_id: Uuid) -> Result<(CharacterGadget, Character), CustomError> {
     let gadget = CharacterGadget::get_by_id(gadget_id)?;
-    let character = owned(user, Character::get_by_id(gadget.character_id)?)?;
+    let character = Character::get_by_id(gadget.character_id)?;
     Ok((gadget, character))
 }
 
@@ -345,16 +348,14 @@ fn owned_gadget(user: &CurrentUser, gadget_id: Uuid) -> Result<(CharacterGadget,
 pub async fn update_gadget(
     data: web::Data<AppData>,
     path: web::Path<(String, Uuid)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
     body: web::Bytes,
 ) -> HandlerResult {
     let (lang, gadget_id) = path.into_inner();
-    let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let (gadget, character) = owned_gadget(&user, gadget_id)?;
+    let ctx = generate_basic_context(&lang, req.uri().path());
+    let (gadget, character) = gadget_and_character(gadget_id)?;
     let form: GadgetForm = serde_html_form::from_bytes(&body)?;
-    CharacterGadget::update(gadget_id, apply(form, &gadget.design.0)?)?;
+    CharacterGadget::update(gadget_id, apply(form, &gadget.design)?)?;
     gadget_response(&data, ctx, &character, Some(gadget_id))
 }
 
@@ -362,13 +363,11 @@ pub async fn update_gadget(
 pub async fn delete_gadget(
     data: web::Data<AppData>,
     path: web::Path<(String, Uuid)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
 ) -> HandlerResult {
     let (lang, gadget_id) = path.into_inner();
-    let (ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
-    let (_, character) = owned_gadget(&user, gadget_id)?;
+    let ctx = generate_basic_context(&lang, req.uri().path());
+    let (_, character) = gadget_and_character(gadget_id)?;
     CharacterGadget::delete(gadget_id)?;
     gadget_response(&data, ctx, &character, None)
 }

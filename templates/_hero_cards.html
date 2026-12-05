@@ -3,13 +3,12 @@
 <a class="hero-card" href="/{{ lang }}/character/{{ c.slug }}"
    {% if loop.last and next_page %}hx-get="/{{ lang }}/heroes?page={{ next_page }}" hx-trigger="revealed" hx-swap="afterend"{% endif %}>
     <div class="hero-frame figure-art figure-{{ c.figure }}">
-        {% if c.image_url %}<img src="{{ c.image_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
+        {% if c.image %}<img src="/images/{{ c.image }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
         <span class="hero-points">{{ hero.hero_points }} HP</span>
     </div>
     <div class="hero-body">
         <h2 class="hero-name">{{ c.name }}</h2>
         {% if c.alter_ego %}<p class="hero-alter">{{ c.alter_ego }}</p>{% endif %}
-        <p class="hero-by">{{ fluent(key="by", lang=lang) }} {{ hero.creator }}</p>
     </div>
 </a>
 {% endfor %}

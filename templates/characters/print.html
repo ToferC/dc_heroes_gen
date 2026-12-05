@@ -112,7 +112,7 @@
             <p class="small muted" style="margin: 0">{{ fluent(key="print-condition-help", lang=lang) }}</p>
         </div>
         <div class="portrait">
-            {% if character.image_url %}<img src="{{ character.image_url }}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
+            {% if character.image %}<img src="/images/{{ character.image }}" alt="" onerror="this.remove()">{% endif %}
         </div>
     </div>
 

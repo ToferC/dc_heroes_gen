@@ -32,7 +32,16 @@ pub struct StatBlock {
 
 const SEVERITIES: [&str; 3] = ["Minor", "Serious", "Catastrophic"];
 
-/// "Weaponry (Firearms, Melee Weapons): 4", with `*` when linked.
+/// " (notes)", or nothing without notes.
+fn notes(t: &Trait) -> String {
+    match t.data.notes.trim() {
+        "" => String::new(),
+        notes => format!(" ({notes})"),
+    }
+}
+
+/// "Weaponry (Firearms, Melee Weapons): 4", with `*` when linked, then any bonuses,
+/// limitations and notes: "Flight: 8 (Limitation: No Range) (only while airborne)".
 fn ability(t: &Trait, attributes: &Attributes) -> String {
     let d = &t.data;
     let subskills = match d.subskills.is_empty() {
@@ -40,11 +49,12 @@ fn ability(t: &Trait, attributes: &Attributes) -> String {
         false => format!(" ({})", d.subskills.join(", ")),
     };
     format!(
-        "{}{subskills}: {}{}{}",
+        "{}{subskills}: {}{}{}{}",
         d.name,
         t.aps_used(attributes),
         if d.linked { "*" } else { "" },
-        cost::modifier_note(&d.modifiers.0),
+        cost::modifier_note(&d.modifiers),
+        notes(t),
     )
 }
 
@@ -79,10 +89,7 @@ fn advantages(traits: &[&Trait]) -> Vec<String> {
 /// "Catastrophic Irrational Fear (spiders)", "Alter Ego (Uncontrollable)", "Married".
 fn drawback(t: &Trait) -> String {
     let d = &t.data;
-    let notes = match d.notes.trim() {
-        "" => String::new(),
-        notes => format!(" ({notes})"),
-    };
+    let notes = notes(t);
     match d.level.as_deref() {
         Some(level) if SEVERITIES.contains(&level) => format!("{level} {}{notes}", d.name),
         _ => format!("{}{}{notes}", d.name, suffix(t)),
@@ -107,7 +114,7 @@ impl CharacterSheet {
             skills: of(TraitKind::Skill).map(|t| ability(t, attributes)).collect(),
             advantages: advantages(&of(TraitKind::Advantage).collect::<Vec<_>>()),
             drawbacks: of(TraitKind::Drawback).map(drawback).collect(),
-            equipment: self.gadgets.iter().map(|g| g.design.0.summary()).collect(),
+            equipment: self.gadgets.iter().map(|g| g.design.summary()).collect(),
             any_linked: of(TraitKind::Power).chain(of(TraitKind::Skill)).any(|t| t.data.linked),
         }
     }
@@ -116,7 +123,7 @@ impl CharacterSheet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{Character, CharacterData, CharacterGadget, Json, TraitData};
+    use crate::models::{Character, CharacterData, CharacterGadget, TraitData};
     use crate::rules::cost::Pick;
     use crate::rules::gadget::{Gadget, GadgetAttribute, GadgetDesign};
     use uuid::Uuid;
@@ -137,7 +144,7 @@ mod tests {
             ..Default::default()
         });
         CharacterSheet {
-            character: Character { id, owner_id: Uuid::new_v4(), slug: "shadow_lass".into(), data, created_at: now, updated_at: now, damage: Default::default() },
+            character: Character { id, slug: "shadow_lass".into(), data, created_at: now, updated_at: now, damage: Default::default(), image: None },
             traits: vec![
                 t(TraitKind::Power, "Ultra Vision", 10, None, ""),
                 t(TraitKind::Power, "Darkness", 15, None, ""),
@@ -147,7 +154,7 @@ mod tests {
                 t(TraitKind::Advantage, "Connection", 0, Some("Low"), "United Planets Governments"),
                 t(TraitKind::Drawback, "Married", 0, None, ""),
             ],
-            gadgets: vec![CharacterGadget { id: Uuid::new_v4(), character_id: id, design: Json(bracers), created_at: now, updated_at: now }],
+            gadgets: vec![CharacterGadget { id: Uuid::new_v4(), character_id: id, design: bracers, created_at: now, updated_at: now }],
         }
     }
 
@@ -184,7 +191,7 @@ mod tests {
         let t = |data| crate::models::Trait { id: Uuid::new_v4(), character_id: sheet.character.id, created_at: now, updated_at: now, data };
         sheet.traits = vec![
             t(TraitData { aps: 4, subskills: vec!["Firearms".into(), "Melee Weapons".into()], ..TraitData::new(TraitKind::Skill, "Weaponry") }),
-            t(TraitData { linked: true, ..TraitData::new(TraitKind::Power, "Energy Blast") }),
+            t(TraitData { linked: true, notes: "from her eyes".into(), ..TraitData::new(TraitKind::Power, "Energy Blast") }),
             t(TraitData { level: Some("Catastrophic".into()), notes: "spiders".into(), ..TraitData::new(TraitKind::Drawback, "Irrational Fear") }),
             t(TraitData { level: Some("Uncontrollable".into()), ..TraitData::new(TraitKind::Drawback, "Alter Ego") }),
             t(TraitData { level: Some("City".into()), ..TraitData::new(TraitKind::Advantage, "Area Knowledge") }),
@@ -192,9 +199,9 @@ mod tests {
         let block = sheet.stat_block();
         assert_eq!(block.skills, ["Weaponry (Firearms, Melee Weapons): 4"]);
         let mut sheet = shadow_lass();
-        sheet.traits[1].data.modifiers.0 = vec![Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None }];
+        sheet.traits[1].data.modifiers = vec![Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None, ..Default::default() }];
         assert_eq!(sheet.stat_block().powers[0], "Darkness: 15 (Limitation: Power Burnout (Serious))");
-        assert_eq!(block.powers, ["Energy Blast: 5*"]);
+        assert_eq!(block.powers, ["Energy Blast: 5* (from her eyes)"]);
         assert!(block.any_linked);
         assert_eq!(block.drawbacks, ["Alter Ego (Uncontrollable)", "Catastrophic Irrational Fear (spiders)"]);
         assert_eq!(block.advantages, ["Area Knowledge (City)"]);

@@ -3,7 +3,8 @@
 //! - Attributes, Powers, Skills and Wealth cost `Base Cost + AP Purchase Chart(Factor Cost, APs)`.
 //! - A Skill bought as only some of its Subskills has Factor Cost − 1 per Subskill left out.
 //! - A linked Power or Skill has APs equal to its Link Attribute and Factor Cost − 2 (minimum 1).
-//! - Bonuses and Limitations then modify a Power's Factor Cost (minimum 1).
+//! - Bonuses and Limitations then modify a Power's Factor Cost (minimum 1); miscellaneous ones
+//!   may also change its Base Cost (minimum 0).
 //! - Advantages cost Hero Points; Drawbacks give Hero Points back.
 //! - Gadgets are costed by `gadget::gadget_cost`.
 //! - Background, Description and Personality each add 15 Hero Points to the budget.
@@ -35,24 +36,49 @@ impl Attributes {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AbilityKind { Power, Skill }
 
+/// Largest Factor Cost change of a miscellaneous bonus or limitation.
+pub const MAX_MISC_FACTOR_COST: i32 = 10;
+/// Largest Base Cost change of a miscellaneous bonus or limitation.
+pub const MAX_MISC_BASE_COST: i32 = 250;
+/// Longest description of a miscellaneous bonus or limitation.
+pub const MAX_MODIFIER_NOTE: usize = 200;
+
 /// A catalog trait choice: an advantage, drawback, bonus or limitation.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pick {
     pub name: String,
     /// Required for traits with levels.
     pub level: Option<String>,
-    /// Required for variable traits.
+    /// Required for variable traits; for bonuses and limitations, the Factor Cost change.
     pub value: Option<i32>,
+    /// Miscellaneous bonuses and limitations: the Base Cost change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_cost: Option<i32>,
+    /// Miscellaneous bonuses and limitations: what the modifier is and why it costs what it does.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 /// Bonuses and limitations as stat blocks print them, e.g.
-/// " (Bonus: Area Effect; Limitations: Power Burnout (Serious), Miscellaneous Limitation (2))";
+/// " (Bonus: Area Effect; Limitations: Power Burnout (Serious), Miscellaneous Limitation (2, BC 5: only at night))";
 /// empty when there are none.
 pub fn modifier_note(picks: &[Pick]) -> String {
-    let describe = |p: &&Pick| match (&p.level, p.value) {
-        (Some(level), _) => format!("{} ({level})", p.name),
-        (None, Some(value)) => format!("{} ({})", p.name, value.abs()),
-        _ => p.name.clone(),
+    let describe = |p: &&Pick| {
+        let mut details: Vec<String> = p.level.iter().cloned().chain(p.value.map(|v| v.abs().to_string())).collect();
+        if let Some(bc) = p.base_cost.filter(|bc| *bc != 0) {
+            details.push(format!("BC {}", bc.abs()));
+        }
+        let mut details = details.join(", ");
+        if !p.note.is_empty() {
+            details = match details.is_empty() {
+                true => p.note.clone(),
+                false => format!("{details}: {}", p.note),
+            };
+        }
+        match details.is_empty() {
+            true => p.name.clone(),
+            false => format!("{} ({details})", p.name),
+        }
     };
     let (bonuses, limitations): (Vec<&Pick>, Vec<&Pick>) =
         picks.iter().partition(|p| catalog::bonus(&p.name).is_some());
@@ -165,10 +191,27 @@ fn label(pick: &Pick) -> String {
     }
 }
 
-/// Sum of the Factor Cost modifiers of picked bonuses and limitations.
-pub(super) fn modifier_total(modifiers: &[Pick], warnings: &mut Vec<String>) -> i32 {
+/// How picked bonuses and limitations change a Factor Cost and a Base Cost.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct ModifierTotal {
+    pub factor_cost: i32,
+    pub base_cost: i32,
+}
+
+impl ModifierTotal {
+    /// The Base Cost after the change, not below 0.
+    pub fn base_cost(&self, base_cost: u32) -> u32 {
+        (base_cost as i32).saturating_add(self.base_cost).max(0) as u32
+    }
+}
+
+/// Sum of the Factor Cost and Base Cost changes of picked bonuses and limitations.
+pub(super) fn modifier_total(modifiers: &[Pick], warnings: &mut Vec<String>) -> ModifierTotal {
     let find = |name: &str| catalog::bonus(name).or_else(|| catalog::limitation(name));
-    resolve_all(modifiers, find, warnings).iter().fold(0, |sum, (_, v)| sum.saturating_add(*v))
+    resolve_all(modifiers, find, warnings).iter().fold(ModifierTotal::default(), |sum, (pick, fc)| ModifierTotal {
+        factor_cost: sum.factor_cost.saturating_add(*fc),
+        base_cost: sum.base_cost.saturating_add(pick.base_cost.unwrap_or(0)),
+    })
 }
 
 /// Factor Cost reduction for buying only some of a Skill's Subskills.
@@ -211,6 +254,12 @@ pub fn ability_cost(
         }
     };
 
+    if !ability.modifiers.is_empty() && ability.kind == AbilityKind::Skill {
+        warnings.push(format!("{}: Bonuses and Limitations apply only to Powers", ability.name));
+    }
+    let modifiers = modifier_total(&ability.modifiers, warnings);
+    let base_cost = modifiers.base_cost(base_cost);
+
     // Flat-cost link modifiers (Mystic Link, Self-Link).
     let Some(mut fc) = factor_cost.map(|fc| fc as i32) else {
         return Some(base_cost as i32);
@@ -228,10 +277,7 @@ pub fn ability_cost(
         }
     }
 
-    if !ability.modifiers.is_empty() && ability.kind == AbilityKind::Skill {
-        warnings.push(format!("{}: Bonuses and Limitations apply only to Powers", ability.name));
-    }
-    fc = fc.saturating_add(fc_adjust).saturating_add(modifier_total(&ability.modifiers, warnings));
+    fc = fc.saturating_add(fc_adjust).saturating_add(modifiers.factor_cost);
 
     Some(purchase(base_cost, fc, aps))
 }
@@ -330,7 +376,7 @@ mod tests {
     }
 
     fn pick(name: &str, level: Option<&str>) -> Pick {
-        Pick { name: name.to_owned(), level: level.map(str::to_owned), value: None }
+        Pick { name: name.to_owned(), level: level.map(str::to_owned), value: None, ..Default::default() }
     }
 
     fn ability_hp(build: &Build, ability: Ability) -> i32 {
@@ -386,10 +432,10 @@ mod tests {
         let build = Build {
             budget: u32::MAX,
             abilities: vec![Ability {
-                modifiers: vec![Pick { name: "Miscellaneous Bonus".into(), level: None, value: Some(i32::MAX) }],
+                modifiers: vec![Pick { name: "Miscellaneous Bonus".into(), level: None, value: Some(i32::MAX), ..Default::default() }],
                 ..power("Energy Blast", u32::MAX)
             }],
-            advantages: vec![Pick { name: "Gadget".into(), level: None, value: Some(i32::MAX) }; 3],
+            advantages: vec![Pick { name: "Gadget".into(), level: None, value: Some(i32::MAX), ..Default::default() }; 3],
             ..Default::default()
         };
         let sheet = cost(&build);
@@ -423,12 +469,26 @@ mod tests {
     fn modifier_notes_group_bonuses_and_limitations() {
         assert_eq!(modifier_note(&[]), "");
         let picks = [
-            Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None },
-            Pick { name: "Area Effect".into(), level: None, value: None },
-            Pick { name: "Miscellaneous Limitation".into(), level: None, value: Some(-2) },
+            Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None, ..Default::default() },
+            Pick { name: "Area Effect".into(), level: None, value: None, ..Default::default() },
+            Pick { name: "Miscellaneous Limitation".into(), level: None, value: Some(-2), ..Default::default() },
         ];
         assert_eq!(modifier_note(&picks),
             " (Bonus: Area Effect; Limitations: Power Burnout (Serious), Miscellaneous Limitation (2))");
+    }
+
+    #[test]
+    fn miscellaneous_modifiers_change_base_cost_and_explain_themselves() {
+        let build = Build::default();
+        let misc = |name: &str, fc, bc| Pick { name: name.into(), value: Some(fc), base_cost: Some(bc), note: "Only at night".into(), ..Default::default() };
+        let blast = |mods| Ability { modifiers: mods, ..power("Energy Blast", 5) };
+        // Energy Blast 5: Base Cost 15 + 12. A limitation of 1 FC and 10 BC: 5 + 8.
+        assert_eq!(ability_hp(&build, blast(vec![misc("Miscellaneous Limitation", -1, -10)])), 5 + 8);
+        // A bonus of 0 FC and 5 BC: 20 + 12. Base Cost never drops below 0.
+        assert_eq!(ability_hp(&build, blast(vec![misc("Miscellaneous Bonus", 0, 5)])), 20 + 12);
+        assert_eq!(ability_hp(&build, blast(vec![misc("Miscellaneous Limitation", 0, -250)])), 12);
+        assert_eq!(modifier_note(&[misc("Miscellaneous Limitation", -1, -10)]),
+            " (Limitation: Miscellaneous Limitation (1, BC 10: Only at night))");
     }
 
     #[test]

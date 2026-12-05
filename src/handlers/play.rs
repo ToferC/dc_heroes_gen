@@ -1,24 +1,16 @@
-//! Play mode: the creator tracks damage on BODY, MIND and SPIRIT and spends or gains Hero
+//! Play mode: the player tracks damage on BODY, MIND and SPIRIT and spends or gains Hero
 //! Points during a session, in a column beside the character sheet (`?play`). Every change
 //! returns the play panel and the sheet's Hero Points.
 
-use actix_identity::Identity;
 use actix_web::{get, post, web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use tera::Context;
 
-use super::characters::{owned, render, HandlerResult};
-use crate::auth::CurrentUser;
+use super::characters::{render, HandlerResult};
 use crate::errors::CustomError;
 use crate::models::{Character, CharacterSheet, MAX_DAMAGE, MAX_HERO_POINTS};
 use crate::rules::condition::{toggle, Track};
 use crate::{generate_basic_context, AppData};
-
-fn owned_sheet(user: &CurrentUser, slug: &str) -> Result<CharacterSheet, CustomError> {
-    let sheet = CharacterSheet::load(slug)?;
-    owned(user, sheet.character.clone())?;
-    Ok(sheet)
-}
 
 pub(super) fn insert_play(ctx: &mut Context, sheet: &CharacterSheet) {
     ctx.insert("character", &sheet.character);
@@ -28,9 +20,9 @@ pub(super) fn insert_play(ctx: &mut Context, sheet: &CharacterSheet) {
 
 /// The play column on the character sheet.
 #[get("/{lang}/character/{slug}/play")]
-pub async fn play_character(path: web::Path<(String, String)>, user: CurrentUser) -> HandlerResult {
+pub async fn play_character(path: web::Path<(String, String)>) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let sheet = owned_sheet(&user, &slug)?;
+    let sheet = CharacterSheet::load(&slug)?;
     Ok(HttpResponse::SeeOther()
         .insert_header(("Location", format!("/{lang}/character/{}?play", sheet.character.slug)))
         .finish())
@@ -94,15 +86,13 @@ fn apply(sheet: &CharacterSheet, form: PlayForm) -> Result<(), CustomError> {
 pub async fn update_play(
     data: web::Data<AppData>,
     path: web::Path<(String, String)>,
-    id: Option<Identity>,
-    user: CurrentUser,
     req: HttpRequest,
     body: web::Bytes,
 ) -> HandlerResult {
     let (lang, slug) = path.into_inner();
-    let (mut ctx, _, _, _) = generate_basic_context(id, &lang, req.uri().path());
+    let mut ctx = generate_basic_context(&lang, req.uri().path());
     let form: PlayForm = serde_html_form::from_bytes(&body)?;
-    apply(&owned_sheet(&user, &slug)?, form)?;
+    apply(&CharacterSheet::load(&slug)?, form)?;
     insert_play(&mut ctx, &CharacterSheet::load(&slug)?);
     ctx.insert("oob", &true);
     render(&data, "characters/_play.html", &ctx)
