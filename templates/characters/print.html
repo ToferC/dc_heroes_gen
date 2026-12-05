@@ -6,11 +6,12 @@
 <title>{{ character.name }} · {{ fluent(key="character-sheet", lang=lang) }}</title>
 <link rel="icon" type="image/svg+xml" href="/static/brand/icon.svg">
 <style>
-    /* A printable play sheet: black on white, sized for A4 and US Letter. */
-    @page { size: auto; margin: 12mm; }
+    /* A printable play sheet, black on white for A4 and US Letter. Everything needed at the
+       table fits on page 1; background, personality, description and notes follow on page 2. */
+    @page { size: auto; margin: 10mm; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #e5e7eb; color: #111; font: 10pt/1.35 "Helvetica Neue", Arial, sans-serif; }
-    .page { max-width: 210mm; margin: 1rem auto; padding: 12mm; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .15); }
+    body { margin: 0; background: #e5e7eb; color: #111; font: 9pt/1.3 "Helvetica Neue", Arial, sans-serif; }
+    .page { max-width: 210mm; margin: 1rem auto; padding: 10mm; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .15); }
     .toolbar { display: flex; gap: .5rem; justify-content: center; padding: .75rem; font-family: system-ui, sans-serif; }
     .toolbar button, .toolbar a { padding: .45rem 1rem; border-radius: .4rem; border: 1px solid #9ca3af; background: #fff; color: #111; font: inherit; text-decoration: none; cursor: pointer; }
     .toolbar button { background: #1f2937; border-color: #1f2937; color: #fff; font-weight: 600; }
@@ -20,48 +21,53 @@
         .toolbar { display: none; }
     }
 
-    h1 { margin: 0; font-size: 22pt; line-height: 1.1; letter-spacing: -.01em; }
-    h2 { margin: 5mm 0 1.5mm; padding-bottom: .5mm; border-bottom: 1.5pt solid #111; font-size: 10pt; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 20pt; line-height: 1.1; letter-spacing: -.01em; }
+    h2 { margin: 3.5mm 0 1mm; padding-bottom: .4mm; border-bottom: 1.25pt solid #111; font-size: 8.5pt; letter-spacing: .08em; text-transform: uppercase; }
     section, tr, .track { break-inside: avoid; }
     .muted { color: #555; }
-    .small { font-size: 8.5pt; }
+    .small { font-size: 7.5pt; }
+    .shade { background: repeating-linear-gradient(45deg, #fff 0 .6mm, #bbb .6mm .9mm); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 
-    .top { display: grid; grid-template-columns: 1fr 32mm; gap: 5mm; }
-    .identity { margin: 1mm 0 0; font-size: 12pt; }
-    .facts { display: grid; grid-template-columns: auto 1fr; gap: .5mm 3mm; margin: 3mm 0 0; }
-    .facts dt { font-weight: 700; }
-    .facts dd { margin: 0; }
-    .portrait { width: 32mm; aspect-ratio: 3 / 4; object-fit: cover; border: 1pt solid #111; border-radius: 2mm; }
+    /* Identity and stats beside a large portrait frame */
+    .top { display: grid; grid-template-columns: 1fr 62mm; gap: 5mm; }
+    .identity { margin: .5mm 0 0; font-size: 11pt; }
+    .facts { display: flex; flex-wrap: wrap; gap: .5mm 5mm; margin: 1.5mm 0 0; }
+    .facts b { margin-right: 1.5mm; }
+    .portrait { width: 62mm; min-height: 83mm; border: 1pt solid #111; border-radius: 2mm; overflow: hidden; }
+    .portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-    .stats { display: grid; grid-template-columns: 1fr auto; gap: 5mm; align-items: start; }
     .attrs { width: 100%; border-collapse: collapse; }
-    .attrs td { border: 1pt solid #111; padding: 1.5mm 2.5mm; }
-    .attrs .label { font-size: 8.5pt; font-weight: 700; letter-spacing: .05em; }
-    .attrs .value { width: 12mm; font-size: 15pt; font-weight: 800; text-align: center; }
-    .attrs .kind { border: 0; padding-left: 0; font-size: 8pt; color: #555; text-transform: uppercase; letter-spacing: .05em; }
-    .box { width: 34mm; border: 1pt solid #111; border-radius: 1.5mm; padding: 1.5mm 2.5mm; margin-bottom: 2mm; }
-    .box .label { font-size: 8.5pt; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-    .box .value { font-size: 15pt; font-weight: 800; }
-    .box .blank { height: 8mm; border-bottom: .75pt solid #999; }
+    .attrs td { border: 1pt solid #111; padding: 1.2mm 2mm; }
+    .attrs .label { font-size: 8pt; font-weight: 700; letter-spacing: .05em; }
+    .attrs .value { width: 10mm; font-size: 14pt; font-weight: 800; text-align: center; }
+    .boxes-row { display: grid; grid-template-columns: 1fr 2fr; gap: 2mm; margin-top: 2mm; }
+    .box { border: 1pt solid #111; border-radius: 1.5mm; padding: 1mm 2.5mm; display: flex; align-items: baseline; gap: 3mm; }
+    .box .label { font-size: 8pt; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+    .box .value { font-size: 14pt; font-weight: 800; }
+    .box .blank { flex: 1; align-self: end; height: 6mm; border-bottom: .75pt solid #999; }
 
-    .track { display: grid; grid-template-columns: 28mm 1fr; gap: 3mm; align-items: center; margin-bottom: 2mm; }
+    .track { display: grid; grid-template-columns: 20mm 1fr; gap: 2mm; align-items: center; margin-bottom: 1.2mm; }
     .track .label { font-weight: 700; }
-    .boxes { display: flex; flex-wrap: wrap; gap: 1mm; }
-    .boxes span { width: 4.2mm; height: 4.2mm; border: .75pt solid #111; }
-    .boxes span.negative { background: repeating-linear-gradient(45deg, #fff 0 .6mm, #bbb .6mm .9mm); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .boxes { display: flex; flex-wrap: wrap; gap: .8mm; }
+    .boxes span { width: 3.8mm; height: 3.8mm; border: .75pt solid #111; }
 
     table.abilities { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    .abilities col.name { width: 38%; }
-    .abilities col.aps { width: 10mm; }
-    .abilities col.ref { width: 26mm; }
-    .abilities th { text-align: left; font-size: 8pt; color: #555; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-    .abilities th, .abilities td { padding: 1mm 2mm 1mm 0; border-bottom: .5pt solid #ccc; vertical-align: top; }
+    .abilities col.name { width: 34%; }
+    .abilities col.aps { width: 9mm; }
+    .abilities col.ref { width: 24mm; }
+    .abilities th { text-align: left; font-size: 7pt; color: #555; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    .abilities th, .abilities td { padding: .6mm 2mm .6mm 0; border-bottom: .5pt solid #ccc; vertical-align: top; }
     .abilities .aps { font-weight: 800; text-align: center; }
     .abilities .name { font-weight: 700; }
 
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+    .list { margin: 0; padding: 0; list-style: none; }
+    .list li { padding: .6mm 0; border-bottom: .5pt solid #ccc; }
+
+    .more { break-before: page; }
     .prose { margin: 0 0 2mm; white-space: pre-wrap; }
     .lines div { height: 8mm; border-bottom: .5pt solid #999; }
-    footer { margin-top: 5mm; display: flex; justify-content: space-between; font-size: 8pt; color: #555; }
+    footer { margin-top: 3mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: #555; }
 </style>
 </head>
 <body>
@@ -76,102 +82,99 @@
         <div>
             <h1>{{ character.name }}</h1>
             {% if character.alter_ego %}<p class="identity">{{ character.alter_ego }}</p>{% endif %}
-            <dl class="facts">
+            <p class="facts">
                 {% for field in ["occupation", "motivation"] %}{% if character[field] %}
-                <dt>{{ fluent(key=field, lang=lang) }}</dt><dd>{{ character[field] }}</dd>
+                <span><b>{{ fluent(key=field, lang=lang) }}</b>{{ character[field] }}</span>
                 {% endif %}{% endfor %}
-                <dt>{{ fluent(key="wealth", lang=lang) }}</dt><dd>{{ character.wealth }}</dd>
-            </dl>
-        </div>
-        <img class="portrait" alt="" referrerpolicy="no-referrer"
-             src="{{ character.image_url | default(value="/static/figures/" ~ character.figure ~ ".svg") }}"
-             onerror="this.onerror = null; this.src = '/static/figures/{{ character.figure }}.svg'">
-    </div>
+                <span><b>{{ fluent(key="wealth", lang=lang) }}</b>{{ character.wealth }}</span>
+            </p>
 
-    <section>
-        <h2>{{ fluent(key="attributes", lang=lang) }}</h2>
-        <div class="stats">
+            <h2>{{ fluent(key="attributes", lang=lang) }}</h2>
             <table class="attrs">
                 {% for row in b.attributes %}
-                <tr>
-                    {% for a in row %}<td class="label">{{ a.label }}</td><td class="value">{{ a.aps }}</td>{% endfor %}
-                </tr>
+                <tr>{% for a in row %}<td class="label">{{ a.label }}</td><td class="value">{{ a.aps }}</td>{% endfor %}</tr>
                 {% endfor %}
             </table>
-            <div>
-                <div class="box"><div class="label">{{ fluent(key="initiative", lang=lang) }}</div><div class="value">{{ b.initiative }}</div></div>
-                <div class="box">
-                    <div class="label">{{ fluent(key="hero-points", lang=lang) }}</div>
-                    <div class="value">{{ b.hero_points }}</div>
-                    <div class="blank"></div>
+            <div class="boxes-row">
+                <div class="box"><span class="label">{{ fluent(key="initiative", lang=lang) }}</span><span class="value">{{ b.initiative }}</span></div>
+                <div class="box"><span class="label">{{ fluent(key="hero-points", lang=lang) }}</span><span class="value">{{ b.hero_points }}</span><span class="blank"></span></div>
+            </div>
+
+            <h2>{{ fluent(key="condition", lang=lang) }}</h2>
+            {% for c in conditions %}
+            <div class="track">
+                <div class="label">{{ c.label }} {{ c.aps }}</div>
+                <div class="boxes" aria-label="{{ c.label }}: {{ fluent(key="damage-boxes", lang=lang) }}">
+                    {% for n in range(start=1, end=c.boxes + 1) %}<span{% if n > c.aps %} class="shade"{% endif %}></span>{% endfor %}
                 </div>
             </div>
+            {% endfor %}
+            <p class="small muted" style="margin: 0">{{ fluent(key="print-condition-help", lang=lang) }}</p>
         </div>
-    </section>
-
-    <section>
-        <h2>{{ fluent(key="condition", lang=lang) }}</h2>
-        {% for c in conditions %}
-        <div class="track">
-            <div class="label">{{ c.label }} {{ c.aps }}</div>
-            <div class="boxes" aria-label="{{ c.label }}: {{ fluent(key="damage-boxes", lang=lang) }}">
-                {% for n in range(start=1, end=c.boxes + 1) %}<span{% if n > c.aps %} class="negative"{% endif %}></span>{% endfor %}
-            </div>
+        <div class="portrait">
+            {% if character.image_url %}<img src="{{ character.image_url }}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
         </div>
-        {% endfor %}
-        <p class="small muted">{{ fluent(key="print-condition-help", lang=lang) }}</p>
-    </section>
+    </div>
 
-    {% for kind in kinds %}{% if traits[kind] %}
+    {% for kind in ["Power", "Skill"] %}{% if traits[kind] %}
     <section>
         <h2>{{ fluent(key="tab-" ~ kind | lower, lang=lang) }}</h2>
-        {% set rated = kind == "Power" or kind == "Skill" %}
         <table class="abilities">
-            <colgroup><col class="name">{% if rated %}<col class="aps"><col class="ref">{% endif %}<col></colgroup>
-            {% if rated %}
+            <colgroup><col class="name"><col class="aps"><col class="ref"><col></colgroup>
             <tr><th>{{ fluent(key="name", lang=lang) }}</th><th class="aps">{{ fluent(key="aps", lang=lang) }}</th><th>{{ fluent(key="range", lang=lang) }}</th><th>{{ fluent(key="notes", lang=lang) }}</th></tr>
-            {% endif %}
             {% for tv in traits[kind] %}{% set t = tv.t %}
             <tr>
                 <td>
                     <span class="name">{{ t.name }}</span>{% if t.subskills %} ({{ t.subskills | join(sep=", ") }}){% endif %}{% if t.level %} · {{ t.level }}{% endif %}
                     {% for m in tv.modifiers %}<br><span class="small">{% if m.bonus %}+{% else %}−{% endif %} {{ m.pick.name }}{% if m.pick.level %} ({{ m.pick.level }}){% endif %}</span>{% endfor %}
                 </td>
-                {% if rated %}
                 <td class="aps">{{ tv.aps }}{% if t.linked %}*{% endif %}</td>
                 <td>{% if tv.info %}{% if tv.info.range %}{{ tv.info.range }} · {% endif %}p. {{ tv.info.page }}{% endif %}</td>
-                {% endif %}
                 <td class="small">{{ tv.description | join(sep=" · ") }}{% if tv.description and t.notes %}<br>{% endif %}{{ t.notes }}</td>
             </tr>
             {% endfor %}
         </table>
-        {% if kind == "Power" and b.any_linked %}<p class="small muted">* {{ fluent(key="linked", lang=lang) }}</p>{% endif %}
+        {% if kind == "Power" and b.any_linked %}<p class="small muted" style="margin: .5mm 0 0">* {{ fluent(key="linked", lang=lang) }}</p>{% endif %}
     </section>
     {% endif %}{% endfor %}
+
+    {% if traits.Advantage or traits.Drawback %}
+    <div class="pair">
+        {% for kind in ["Advantage", "Drawback"] %}
+        <section>
+            <h2>{{ fluent(key="tab-" ~ kind | lower, lang=lang) }}</h2>
+            <ul class="list">
+                {% for tv in traits[kind] %}<li><b>{{ tv.t.name }}</b>{% if tv.t.level %} · {{ tv.t.level }}{% endif %}{% if tv.t.notes %} <span class="small">{{ tv.t.notes }}</span>{% endif %}</li>{% endfor %}
+            </ul>
+        </section>
+        {% endfor %}
+    </div>
+    {% endif %}
 
     {% if b.equipment %}
     <section>
         <h2>{{ fluent(key="equipment", lang=lang) }}</h2>
-        {% for line in b.equipment %}<p class="prose">{{ line }}</p>{% endfor %}
+        <ul class="list">{% for line in b.equipment %}<li>{{ line }}</li>{% endfor %}</ul>
     </section>
     {% endif %}
-
-    {% for field in ["background", "personality", "description"] %}{% if character[field] %}
-    <section>
-        <h2>{{ fluent(key=field, lang=lang) }}</h2>
-        <p class="prose">{{ character[field] }}</p>
-    </section>
-    {% endif %}{% endfor %}
-
-    <section>
-        <h2>{{ fluent(key="notes", lang=lang) }}</h2>
-        <div class="lines">{% for _ in range(end=6) %}<div></div>{% endfor %}</div>
-    </section>
 
     <footer>
         <span>{{ fluent(key="app-name", lang=lang) }}</span>
         <span>{{ cost.spent }} / {{ cost.budget }} {{ fluent(key="hp", lang=lang) }}</span>
     </footer>
+
+    <div class="more">
+        {% for field in ["background", "personality", "description"] %}{% if character[field] %}
+        <section>
+            <h2>{{ fluent(key=field, lang=lang) }}</h2>
+            <p class="prose">{{ character[field] }}</p>
+        </section>
+        {% endif %}{% endfor %}
+        <section>
+            <h2>{{ fluent(key="notes", lang=lang) }}</h2>
+            <div class="lines">{% for _ in range(end=12) %}<div></div>{% endfor %}</div>
+        </section>
+    </div>
 </main>
 </body>
 </html>
