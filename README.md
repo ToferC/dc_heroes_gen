@@ -21,6 +21,11 @@ into a classic stat block you can read on any screen or paste into a forum post.
 - **Classic stat block** — modelled on published write-ups, with a portrait, real-world
   meanings of AP values (e.g. *Flight 10: 1.5 km per phase, 1,500 km in an hour*), and a
   **Copy stat block** button for plain text.
+- **Printable play sheet** — everything needed at the table on one black-and-white page:
+  attributes, damage boxes, a Hero Point tally, abilities with ranges and page references,
+  equipment and a large portrait frame (blank for sketching unless the character has an image).
+  Background and notes lines follow on page 2. **Print / PDF** opens it, and the browser's
+  print dialog saves it as a PDF.
 - **Play mode** — track damage on BODY, MIND and SPIRIT with clickable boxes (down to minus
   the Attribute, with Unconscious/Dead and similar status), and spend or gain Hero Points, in
   a column beside the character sheet that stays in view as you scroll.

@@ -338,3 +338,14 @@ group-mental = Mental
 group-mystical = Mystique
 group-other = Autre
 group-skill = Compétences
+
+# Printable sheet
+print = Imprimer / PDF
+print-or-save-pdf = Imprimer ou enregistrer en PDF
+back-to-sheet = Retour à la fiche
+character-sheet = Fiche de personnage
+attributes = Attributs
+condition = État
+name = Nom
+range = Portée
+print-condition-help = Cochez une case par RAP de dégâts. Les cases grisées sont sous zéro.

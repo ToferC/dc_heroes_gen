@@ -52,6 +52,7 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         // characters
         .service(benchmarks)
         .service(characters_index)
+        .service(print_character)
         .service(create_character)
         .service(edit_character)
         .service(view_character)

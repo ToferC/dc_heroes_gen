@@ -85,6 +85,7 @@
             <h1 class="mb-0">{{ character.name }}</h1>
             {% if character.alter_ego %}<p class="identity mb-0">{{ character.alter_ego }}</p>{% endif %}
         </div>
+        <a class="btn btn-sm btn-outline-secondary" href="/{{ lang }}/character/{{ character.slug }}/print">{{ fluent(key="print", lang=lang) }}</a>
         <button type="button" class="btn btn-sm btn-outline-secondary" id="copy-stat-block"
                 data-copied="{{ fluent(key="copied", lang=lang) }}">{{ fluent(key="copy-stat-block", lang=lang) }}</button>
         {% if can_edit %}

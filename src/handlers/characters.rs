@@ -359,6 +359,25 @@ pub async fn view_character(
     render(&data, "characters/view.html", &ctx)
 }
 
+/// A printable play sheet; the browser's print dialog saves it as a PDF.
+#[get("/{lang}/character/{slug}/print")]
+pub async fn print_character(
+    data: web::Data<AppData>,
+    path: web::Path<(String, String)>,
+    id: Option<Identity>,
+    user: Option<CurrentUser>,
+    req: HttpRequest,
+) -> HandlerResult {
+    let (lang, slug) = path.into_inner();
+    let (mut ctx, ..) = generate_basic_context(id, &lang, req.uri().path());
+    let sheet = visible_sheet(user.as_ref(), &slug)?;
+    insert_sheet(&mut ctx, &sheet, false, units(&req));
+    ctx.insert("stat_block", &sheet.stat_block());
+    ctx.insert("conditions", &sheet.conditions());
+    ctx.insert("cost", &sheet.cost());
+    render(&data, "characters/print.html", &ctx)
+}
+
 /// Copies a visible character (any public one, or the user's own) to the user.
 #[post("/{lang}/character/{slug}/clone")]
 pub async fn clone_character(path: web::Path<(String, String)>, user: CurrentUser) -> HandlerResult {
