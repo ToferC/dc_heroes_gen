@@ -32,7 +32,16 @@ pub struct StatBlock {
 
 const SEVERITIES: [&str; 3] = ["Minor", "Serious", "Catastrophic"];
 
-/// "Weaponry (Firearms, Melee Weapons): 4", with `*` when linked.
+/// " (notes)", or nothing without notes.
+fn notes(t: &Trait) -> String {
+    match t.data.notes.trim() {
+        "" => String::new(),
+        notes => format!(" ({notes})"),
+    }
+}
+
+/// "Weaponry (Firearms, Melee Weapons): 4", with `*` when linked, then any bonuses,
+/// limitations and notes: "Flight: 8 (Limitation: No Range) (only while airborne)".
 fn ability(t: &Trait, attributes: &Attributes) -> String {
     let d = &t.data;
     let subskills = match d.subskills.is_empty() {
@@ -40,11 +49,12 @@ fn ability(t: &Trait, attributes: &Attributes) -> String {
         false => format!(" ({})", d.subskills.join(", ")),
     };
     format!(
-        "{}{subskills}: {}{}{}",
+        "{}{subskills}: {}{}{}{}",
         d.name,
         t.aps_used(attributes),
         if d.linked { "*" } else { "" },
         cost::modifier_note(&d.modifiers),
+        notes(t),
     )
 }
 
@@ -79,10 +89,7 @@ fn advantages(traits: &[&Trait]) -> Vec<String> {
 /// "Catastrophic Irrational Fear (spiders)", "Alter Ego (Uncontrollable)", "Married".
 fn drawback(t: &Trait) -> String {
     let d = &t.data;
-    let notes = match d.notes.trim() {
-        "" => String::new(),
-        notes => format!(" ({notes})"),
-    };
+    let notes = notes(t);
     match d.level.as_deref() {
         Some(level) if SEVERITIES.contains(&level) => format!("{level} {}{notes}", d.name),
         _ => format!("{}{}{notes}", d.name, suffix(t)),
@@ -184,7 +191,7 @@ mod tests {
         let t = |data| crate::models::Trait { id: Uuid::new_v4(), character_id: sheet.character.id, created_at: now, updated_at: now, data };
         sheet.traits = vec![
             t(TraitData { aps: 4, subskills: vec!["Firearms".into(), "Melee Weapons".into()], ..TraitData::new(TraitKind::Skill, "Weaponry") }),
-            t(TraitData { linked: true, ..TraitData::new(TraitKind::Power, "Energy Blast") }),
+            t(TraitData { linked: true, notes: "from her eyes".into(), ..TraitData::new(TraitKind::Power, "Energy Blast") }),
             t(TraitData { level: Some("Catastrophic".into()), notes: "spiders".into(), ..TraitData::new(TraitKind::Drawback, "Irrational Fear") }),
             t(TraitData { level: Some("Uncontrollable".into()), ..TraitData::new(TraitKind::Drawback, "Alter Ego") }),
             t(TraitData { level: Some("City".into()), ..TraitData::new(TraitKind::Advantage, "Area Knowledge") }),
@@ -194,7 +201,7 @@ mod tests {
         let mut sheet = shadow_lass();
         sheet.traits[1].data.modifiers = vec![Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None, ..Default::default() }];
         assert_eq!(sheet.stat_block().powers[0], "Darkness: 15 (Limitation: Power Burnout (Serious))");
-        assert_eq!(block.powers, ["Energy Blast: 5*"]);
+        assert_eq!(block.powers, ["Energy Blast: 5* (from her eyes)"]);
         assert!(block.any_linked);
         assert_eq!(block.drawbacks, ["Alter Ego (Uncontrollable)", "Catastrophic Irrational Fear (spiders)"]);
         assert_eq!(block.advantages, ["Area Knowledge (City)"]);

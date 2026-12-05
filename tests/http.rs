@@ -419,6 +419,10 @@ async fn play_tracks_damage_and_hero_points() {
     let sheet = |query: &str| test::TestRequest::get().uri(&format!("/en/character/{}{query}", hero.slug));
 
     assert_eq!(location(&send(&app, sheet("/play")).await), format!("/en/character/{}?play", hero.slug));
+    Trait::create(hero.id, &TraitData { aps: 6, notes: "only in darkness".into(), ..TraitData::new(TraitKind::Power, "Flight") }).unwrap();
+    for view in ["", "?play"] {
+        assert!(body(send(&app, sheet(view)).await).await.contains("Flight: 6 (only in darkness)"), "{view} shows power notes");
+    }
     assert!(body(send(&app, sheet("?play")).await).await.contains(r#"id="play""#), "the sheet shows the play column");
     assert!(!body(send(&app, sheet("")).await).await.contains(r#"id="play""#));
     send(&app, play("track=Body&toggle=3")).await;
