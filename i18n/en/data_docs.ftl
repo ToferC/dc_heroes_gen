@@ -338,3 +338,14 @@ group-mental = Mental
 group-mystical = Mystical
 group-other = Other
 group-skill = Skills
+
+# Printable sheet
+print = Print / PDF
+print-or-save-pdf = Print or save as PDF
+back-to-sheet = Back to the sheet
+character-sheet = Character sheet
+attributes = Attributes
+condition = Condition
+name = Name
+range = Range
+print-condition-help = Mark a box for each RAP of damage. Shaded boxes are below zero.

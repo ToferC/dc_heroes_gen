@@ -624,3 +624,22 @@ async fn without_email_there_is_no_email_sign_in() {
     }
     assert!(User::find_from_email("bot@example.com").is_err(), "no account made");
 }
+
+#[actix_web::test]
+#[ignore]
+async fn anyone_who_can_see_a_character_can_print_it() {
+    let app = app!();
+    let code = generate_unique_code(8, false).to_lowercase();
+    let erin = new_user(&code, "erin");
+    let public = Character::create(erin.id, &CharacterData { public: true, ..CharacterData::new(&format!("Lumen {code}")) }).unwrap();
+    let secret = Character::create(erin.id, &CharacterData::new(&format!("Umbra {code}"))).unwrap();
+    Trait::create(public.id, &TraitData { aps: 6, ..TraitData::new(TraitKind::Power, "Flight") }).unwrap();
+
+    let res = send(&app, test::TestRequest::get().uri(&format!("/en/character/{}/print", public.slug))).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let page = String::from_utf8(test::read_body(res).await.to_vec()).unwrap();
+    assert!(page.contains(&public.data.name) && page.contains("Flight") && page.contains("class=\"boxes\""));
+
+    let res = send(&app, test::TestRequest::get().uri(&format!("/en/character/{}/print", secret.slug))).await;
+    assert_eq!(location(&res), "/en/not_found", "private characters stay private");
+}
