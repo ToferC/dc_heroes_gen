@@ -400,10 +400,21 @@ async fn home_grid_loads_heroes_a_page_at_a_time() {
 }
 
 #[actix_web::test]
-async fn pages_render() {
+async fn pages_render_with_nothing_from_the_internet() {
     let app = app!();
-    for uri in ["/en", "/fr", "/en/characters", "/en/about", "/en/benchmarks", "/en/not_found", "/en/no/such/page"] {
-        assert_eq!(send(&app, test::TestRequest::get().uri(uri)).await.status(), StatusCode::OK, "{uri}");
+    let hero = Character::create(&CharacterData::new(&unique("Offline"))).unwrap();
+    let pages = ["/en", "/fr", "/en/characters", "/en/about", "/en/benchmarks", "/en/not_found", "/en/no/such/page"]
+        .map(str::to_owned)
+        .into_iter()
+        .chain(["", "/edit", "/print", "?play"].map(|p| format!("/en/character/{}{p}", hero.slug)));
+    for uri in pages {
+        let res = send(&app, test::TestRequest::get().uri(&uri)).await;
+        assert_eq!(res.status(), StatusCode::OK, "{uri}");
+        let html = body(res).await;
+        for attr in ["src=\"http", "href=\"http"] {
+            let external: Vec<_> = html.match_indices(attr).map(|(i, _)| &html[i..(i + 80).min(html.len())]).collect();
+            assert!(external.iter().all(|e| e.contains("github.com")), "{uri} loads {external:?}");
+        }
     }
     assert_eq!(location(&send(&app, test::TestRequest::get().uri("/")).await), "/en");
     assert_eq!(location(&send(&app, test::TestRequest::get().uri("/toggle_language/en")).await), "/fr");

@@ -7,7 +7,8 @@ every choice in Hero Points as you make it, checks it against the rules, and tur
 into a classic stat block you can read on any screen or paste into a forum post.
 
 It is a single program for Windows, macOS and Linux: run it and it opens in your browser.
-No account or database is needed; characters are saved as files on your computer.
+No account, database or internet connection is needed: page styles, scripts and fonts are
+built in, and characters are saved as files on your computer.
 
 ## Features
 
@@ -53,8 +54,6 @@ stop it.
 - **macOS:** the binary is not signed, so the first time right-click it, choose **Open**, then
   **Open** again (or run `xattr -d com.apple.quarantine dc_heroes_gen`).
 - **Linux:** `chmod +x dc_heroes_gen` if needed.
-
-Page styles and fonts load from public CDNs, so the pages look plain without internet access.
 
 ### Your characters
 
@@ -143,6 +142,7 @@ src/
   graphql.rs   GraphQL API
   main.rs      desktop launcher: free port, browser, data folder
 templates/     Tera templates (htmx + Bootstrap), compiled in
+static/        images, scripts, and vendor/ (htmx, Bootstrap, MDB, Roboto), compiled in
 i18n/          Fluent translations (en, fr)
 tests/         the app over HTTP
 docs/PLAN.md   implementation plan and roadmap
