@@ -338,6 +338,32 @@ pub async fn import_character(path: web::Path<String>, body: web::Bytes) -> Hand
     Ok(HttpResponse::Ok().body(format!("/{path}/character/{}/edit", character.slug)))
 }
 
+/// Replaces the character's image with the request body (a PNG, JPEG, GIF or WebP file).
+#[post("/{lang}/character/{slug}/image")]
+pub async fn upload_image(path: web::Path<(String, String)>, body: web::Bytes) -> HandlerResult {
+    let (_, slug) = path.into_inner();
+    Character::set_image(Character::get_by_slug(&slug)?.id, Some(&body))?;
+    Ok(HttpResponse::NoContent().finish())
+}
+
+#[post("/{lang}/character/{slug}/image/delete")]
+pub async fn remove_image(path: web::Path<(String, String)>) -> HandlerResult {
+    let (lang, slug) = path.into_inner();
+    Character::set_image(Character::get_by_slug(&slug)?.id, None)?;
+    Ok(see_other(format!("/{lang}/character/{slug}/edit")))
+}
+
+/// An uploaded image. Each upload has a new name, so browsers may keep it for good.
+#[get("/images/{name}")]
+pub async fn image(name: web::Path<String>) -> HandlerResult {
+    let (bytes, media_type) = crate::images::read(&name)?;
+    Ok(HttpResponse::Ok()
+        .content_type(media_type)
+        .insert_header(("Cache-Control", "public, max-age=31536000, immutable"))
+        .insert_header(("X-Content-Type-Options", "nosniff"))
+        .body(bytes))
+}
+
 fn see_other(location: String) -> HttpResponse {
     HttpResponse::SeeOther().insert_header(("Location", location)).finish()
 }
@@ -372,7 +398,7 @@ pub async fn update_character(
     let (lang, slug) = path.into_inner();
     let mut ctx = generate_basic_context(&lang, req.uri().path());
     let character = Character::get_by_slug(&slug)?;
-    let mut form: CharacterData = serde_html_form::from_bytes::<CharacterData>(&body)?.normalized();
+    let mut form: CharacterData = serde_html_form::from_bytes::<CharacterData>(&body)?;
     form.attributes = serde_html_form::from_bytes::<AttributeAps>(&body)?;
     Character::update(character.id, &form)?;
 
@@ -467,6 +493,10 @@ pub struct TraitForm {
     mod_level: Vec<String>,
     #[serde(default)]
     mod_value: Vec<String>,
+    #[serde(default)]
+    mod_base: Vec<String>,
+    #[serde(default)]
+    mod_note: Vec<String>,
     action: Option<String>,
     #[serde(default)]
     new_modifier: String,
@@ -476,7 +506,9 @@ pub struct TraitForm {
 pub fn apply_trait_form(form: TraitForm, stored: TraitData) -> Result<TraitData, CustomError> {
     let modifiers = match stored.kind {
         TraitKind::Power => {
-            let mut rows = modifiers::parse_rows(&form.mod_name, &form.mod_level, &form.mod_value)?;
+            let mut rows = modifiers::parse_rows(modifiers::Columns {
+                names: &form.mod_name, levels: &form.mod_level, values: &form.mod_value, bases: &form.mod_base, notes: &form.mod_note,
+            })?;
             let action = form.action.as_deref().unwrap_or_default();
             if action == "add_modifier" {
                 rows.push(modifiers::new_pick(&form.new_modifier)?);

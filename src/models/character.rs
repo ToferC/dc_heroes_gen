@@ -1,6 +1,7 @@
 //! Characters, their traits and gadgets, kept in the JSON file store (`crate::store`): one
 //! file per character holding its whole sheet.
 
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use chrono::{NaiveDateTime, Utc};
 use inflector::Inflector;
 use serde::{Deserialize, Serialize};
@@ -9,10 +10,10 @@ use uuid::Uuid;
 use crate::errors::CustomError;
 use crate::generate_unique_code;
 use crate::rules::catalog::{self, DEFAULT_HERO_POINTS};
-use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostSheet, Pick};
+use crate::rules::cost::{self, Ability, AbilityKind, Attributes, Build, CostSheet, Pick, MAX_MISC_BASE_COST, MAX_MISC_FACTOR_COST, MAX_MODIFIER_NOTE};
 use crate::rules::condition::{condition, Condition, Track};
 use crate::rules::gadget::{GadgetDesign, RELIABILITY};
-use crate::store;
+use crate::{images, store};
 
 /// Largest APs accepted for any Attribute, Power, Skill or Wealth.
 pub const MAX_APS: i32 = 100;
@@ -107,8 +108,6 @@ pub struct CharacterData {
     #[serde(default)]
     pub hero_points: Option<i32>,
     #[serde(default)]
-    pub image_url: Option<String>,
-    #[serde(default)]
     pub figure: Figure,
     pub wealth: i32,
     /// Parsed separately from forms (see `handlers::characters`), so missing in them.
@@ -129,12 +128,6 @@ impl CharacterData {
         if let Some(hero_points) = self.hero_points {
             check_range("Hero Points", hero_points, MAX_HERO_POINTS)?;
         }
-        if let Some(url) = &self.image_url {
-            check_len("Image URL", url, 512)?;
-            let scheme_ok = url.starts_with("https://") || url.starts_with("http://");
-            let plain = !url.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '\\'));
-            check(scheme_ok && plain, "Image URL must be a plain http(s):// address")?;
-        }
         check_range("Wealth", self.wealth, MAX_APS)?;
         let a = &self.attributes;
         for aps in [a.dexterity, a.strength, a.body, a.intelligence, a.will, a.mind, a.influence, a.aura, a.spirit] {
@@ -154,17 +147,10 @@ impl CharacterData {
             personality: String::new(),
             budget: DEFAULT_HERO_POINTS as i32,
             hero_points: None,
-            image_url: None,
             figure: Figure::default(),
             wealth: 0,
             attributes: AttributeAps::default(),
         }
-    }
-
-    /// Trims optional fields, treating blanks as unset.
-    pub fn normalized(mut self) -> Self {
-        self.image_url = self.image_url.map(|u| u.trim().to_owned()).filter(|u| !u.is_empty());
-        self
     }
 
     /// Background, Description and Personality written.
@@ -192,6 +178,9 @@ pub struct Character {
     /// Damage taken in play; kept apart from the design so builder saves never touch it.
     #[serde(default)]
     pub damage: Damage,
+    /// The character's image file (see `crate::images`); also kept apart from the design.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 /// Damage taken in play on each Resistance Attribute's track.
@@ -259,7 +248,22 @@ impl Character {
     }
 
     pub fn create(data: &CharacterData) -> Result<Self, CustomError> {
-        Ok(CharacterSheet::create(data, vec![], vec![])?.character)
+        Ok(CharacterSheet::create(data, vec![], vec![], None)?.character)
+    }
+
+    /// Replaces the character's image with `image` (PNG, JPEG, GIF or WebP), or removes it.
+    pub fn set_image(id: Uuid, image: Option<&[u8]>) -> Result<Self, CustomError> {
+        let new = image.map(images::save).transpose()?;
+        let mut old = None;
+        let result = Self::change(id, |c| {
+            old = std::mem::replace(&mut c.image, new.clone());
+            c.updated_at = now();
+            Ok(())
+        });
+        // Whichever image the character no longer has goes.
+        let unused = if result.is_ok() { old } else { new };
+        unused.as_deref().map(images::remove).transpose()?;
+        result
     }
 
     /// Lower-case letters, digits and underscores from the name, with a random suffix if
@@ -292,7 +296,10 @@ impl Character {
     }
 
     pub fn delete(id: Uuid) -> Result<(), CustomError> {
-        store::remove(id)
+        let image = Self::get_by_id(id)?.image;
+        store::remove(id)?;
+        image.as_deref().map(images::remove).transpose()?;
+        Ok(())
     }
 }
 
@@ -354,7 +361,7 @@ impl TraitData {
     }
 
     pub fn pick(&self) -> Pick {
-        Pick { name: self.name.clone(), level: self.level.clone(), value: self.value }
+        Pick { name: self.name.clone(), level: self.level.clone(), value: self.value, ..Default::default() }
     }
 
     pub fn ability(&self, kind: AbilityKind) -> Ability {
@@ -454,9 +461,16 @@ pub struct CharacterGadget {
     pub updated_at: NaiveDateTime,
 }
 
-/// Bonus and limitation values (Factor Cost changes) stay within ±10.
+/// Bonus and limitation Factor Cost and Base Cost changes and notes stay within their limits.
 fn check_modifiers(modifiers: &[Pick]) -> Result<(), CustomError> {
-    check(modifiers.iter().filter_map(|m| m.value).all(|v| (-10..=10).contains(&v)), "Bonus and limitation values must be between -10 and 10")
+    for m in modifiers {
+        let fc = MAX_MISC_FACTOR_COST;
+        check(m.value.is_none_or(|v| (-fc..=fc).contains(&v)), format!("Bonus and limitation Factor Cost changes must be between -{fc} and {fc}"))?;
+        let bc = MAX_MISC_BASE_COST;
+        check(m.base_cost.is_none_or(|v| (-bc..=bc).contains(&v)), format!("Bonus and limitation Base Cost changes must be between -{bc} and {bc}"))?;
+        check_len("A bonus or limitation description", &m.note, MAX_MODIFIER_NOTE)?;
+    }
+    Ok(())
 }
 
 /// Checks a gadget design's name, sizes and AP values.
@@ -529,6 +543,15 @@ impl CharacterGadget {
     }
 }
 
+/// An exported character: its sheet plus its image as base64, if it has one.
+#[derive(Serialize, Deserialize)]
+struct ExportFile {
+    #[serde(flatten)]
+    sheet: CharacterSheet,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<String>,
+}
+
 /// A character with its traits and gadgets: everything needed to cost or display it, and
 /// what each character's file holds.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -571,11 +594,12 @@ impl CharacterSheet {
         Ok(sheets.into_iter().skip(offset).take(limit).collect())
     }
 
-    /// Saves a new character with these traits and gadgets, with fresh ids and a slug.
-    fn create(data: &CharacterData, traits: Vec<TraitData>, gadgets: Vec<GadgetDesign>) -> Result<Self, CustomError> {
+    /// Saves a new character with these traits, gadgets and image, with fresh ids and a slug.
+    fn create(data: &CharacterData, traits: Vec<TraitData>, gadgets: Vec<GadgetDesign>, image: Option<&[u8]>) -> Result<Self, CustomError> {
         data.validate()?;
         traits.iter().try_for_each(TraitData::validate)?;
         gadgets.iter().try_for_each(validate_gadget)?;
+        let image = image.map(images::save).transpose()?;
         let id = Uuid::new_v4();
         let character = Character {
             id,
@@ -584,6 +608,7 @@ impl CharacterSheet {
             created_at: now(),
             updated_at: now(),
             damage: Damage::default(),
+            image,
         };
         let traits = traits.into_iter()
             .map(|data| Trait { id: Uuid::new_v4(), character_id: id, data, created_at: now(), updated_at: now() })
@@ -599,24 +624,33 @@ impl CharacterSheet {
         let mut data = self.character.data.clone();
         let copy_suffix = " (copy)";
         data.name = data.name.chars().take(MAX_NAME - copy_suffix.len()).collect::<String>() + copy_suffix;
-        Ok(self.copy_as(&data)?.character)
+        Ok(self.copy_as(&data, self.image()?.as_deref())?.character)
+    }
+
+    /// The image's bytes, if the character has one.
+    fn image(&self) -> Result<Option<Vec<u8>>, CustomError> {
+        Ok(self.character.image.as_deref().map(images::read).transpose()?.map(|(bytes, _)| bytes))
     }
 
     /// Adds a character from an exported file as a new character, so it never replaces one.
     pub fn import(json: &[u8]) -> Result<Character, CustomError> {
-        let sheet: CharacterSheet = serde_json::from_slice(json)?;
-        Ok(sheet.copy_as(&sheet.character.data)?.character)
+        let file: ExportFile = serde_json::from_slice(json)?;
+        let image = file.image.as_deref()
+            .map(|data| BASE64.decode(data).map_err(|_| CustomError::new(400, "Invalid character file: the image is damaged".to_owned())))
+            .transpose()?;
+        Ok(file.sheet.copy_as(&file.sheet.character.data, image.as_deref())?.character)
     }
 
-    fn copy_as(&self, data: &CharacterData) -> Result<Self, CustomError> {
+    fn copy_as(&self, data: &CharacterData, image: Option<&[u8]>) -> Result<Self, CustomError> {
         let traits = self.traits.iter().map(|t| t.data.clone()).collect();
         let gadgets = self.gadgets.iter().map(|g| g.design.clone()).collect();
-        Self::create(data, traits, gadgets)
+        Self::create(data, traits, gadgets, image)
     }
 
-    /// The file contents, for export.
+    /// The export file: the sheet with its image embedded, so it can be shared on its own.
     pub fn to_json(&self) -> Result<String, CustomError> {
-        Ok(serde_json::to_string_pretty(self)?)
+        let image = self.image()?.map(|bytes| BASE64.encode(bytes));
+        Ok(serde_json::to_string_pretty(&ExportFile { sheet: self.clone(), image })?)
     }
 
     /// Points traits and gadgets read from a file at their character, and keeps traits in
@@ -689,7 +723,7 @@ mod tests {
         let now = chrono::Utc::now().naive_utc();
         let id = Uuid::new_v4();
         CharacterSheet {
-            character: Character { id, slug: "s".into(), data, created_at: now, updated_at: now, damage: Damage::default() },
+            character: Character { id, slug: "s".into(), data, created_at: now, updated_at: now, damage: Damage::default(), image: None },
             traits: traits.into_iter()
                 .map(|data| Trait { id: Uuid::new_v4(), character_id: id, data, created_at: now, updated_at: now })
                 .collect(),
@@ -713,16 +747,6 @@ mod tests {
         assert_eq!(build.attributes.body, 5);
         assert_eq!(build.abilities[0].aps, 8);
         assert_eq!(build.advantages[0].level.as_deref(), Some("Low"));
-    }
-
-    #[test]
-    fn image_urls_must_be_plain_http_addresses() {
-        let with = |url: &str| CharacterData { image_url: Some(url.to_owned()), ..CharacterData::new("X") }.normalized();
-        assert!(with("https://example.com/shadow-lass.png").validate().is_ok());
-        assert!(with("  ").image_url.is_none());
-        for bad in ["javascript:alert(1)", "data:image/png;base64,AAAA", "https://x.com/a\" onerror=\"x", "ftp://x.com/a.png"] {
-            assert!(with(bad).validate().is_err(), "{bad}");
-        }
     }
 
     #[test]

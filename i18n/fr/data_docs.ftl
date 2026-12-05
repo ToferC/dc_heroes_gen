@@ -260,7 +260,11 @@ hero-point-costs = Coûts en points de héros
 play-hero-points = Points de héros en jeu
 play-hero-points-help = Vide : les points non dépensés.
 unspent = Non dépensés
-image-url = URL de l'image
+image = Image
+upload-image = Téléverser une image
+replace-image = Remplacer l'image
+remove-image = Retirer l'image
+image-help = PNG, JPEG, GIF ou WebP, jusqu'à 10 Mo. Conservée dans le dossier images à côté de vos personnages.
 sign-in-with-google = Se connecter avec Google
 or = ou
 
@@ -291,6 +295,8 @@ gadget-attributes = Attributs
 bonuses = Bonus
 limitations = Limitations
 fc-change = Variation du coût de facteur
+bc-change = Variation du coût de base
+modifier-note = Ce qu'il fait, et pourquoi il coûte ceci
 applies-to = S'applique à
 
 ## Play

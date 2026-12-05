@@ -164,15 +164,16 @@ async fn build_view_search_duplicate_and_delete() {
     assert_eq!(Character::get_by_id(character.id).unwrap().data.attributes.strength, 6);
     assert_eq!(send(&app, update(details(&name, "1000"))).await.status(), StatusCode::BAD_REQUEST);
     assert_eq!(send(&app, update(details("  ", "6"))).await.status(), StatusCode::BAD_REQUEST);
-    let with = |extra: [(&'static str, &str); 2]| {
+    let with = |hero_points: &str| {
         let mut form = details(&name, "6");
-        form.extend(extra.map(|(k, v)| (k, v.to_owned())));
+        form.push(("hero_points", hero_points.to_owned()));
         form
     };
-    assert_eq!(send(&app, update(with([("hero_points", ""), ("image_url", " ")]))).await.status(), StatusCode::OK);
-    let saved = Character::get_by_id(character.id).unwrap().data;
-    assert_eq!((saved.hero_points, saved.image_url), (None, None), "blank optional fields are unset");
-    assert_eq!(send(&app, update(with([("hero_points", "60"), ("image_url", "javascript:alert(1)")]))).await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(send(&app, update(with(""))).await.status(), StatusCode::OK);
+    assert_eq!(Character::get_by_id(character.id).unwrap().data.hero_points, None, "blank is unset");
+    assert_eq!(send(&app, update(with("60"))).await.status(), StatusCode::OK);
+    assert_eq!(Character::get_by_id(character.id).unwrap().data.hero_points, Some(60));
+    assert_eq!(send(&app, update(with("lots"))).await.status(), StatusCode::BAD_REQUEST);
     let res = send(&app, test::TestRequest::post().uri(&format!("/en/trait/{}", flight.id)).set_form([("aps", "1000")])).await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
 
@@ -221,6 +222,64 @@ async fn export_and_import_add_a_new_character() {
     let mut bad: serde_json::Value = serde_json::from_slice(&file).unwrap();
     bad["character"]["name"] = "  ".into();
     assert_eq!(send(&app, refused(&bad.to_string())).await.status(), StatusCode::BAD_REQUEST);
+}
+
+/// A tiny image of each format the app accepts.
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n-not-really-but-the-header-is";
+const JPEG: &[u8] = b"\xFF\xD8\xFF\xE0-jpeg";
+
+#[actix_web::test]
+async fn images_are_uploaded_shown_copied_exported_and_removed() {
+    let app = app!();
+    let images = data_dir().join("images");
+    let hero = Character::create(&CharacterData::new(&unique("Portrait"))).unwrap();
+    let upload = |bytes: &'static [u8]| test::TestRequest::post().uri(&format!("/en/character/{}/image", hero.slug)).set_payload(bytes);
+    let image = || Character::get_by_id(hero.id).unwrap().image;
+
+    // Only images are accepted.
+    let res = send(&app, upload(b"<svg onload=alert(1)>")).await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(image(), None);
+
+    // Uploaded, it is saved in the images folder, served, and shown on every page.
+    assert_eq!(send(&app, upload(PNG)).await.status(), StatusCode::NO_CONTENT);
+    let first = image().unwrap();
+    assert!(images.join(&first).exists());
+    let res = send(&app, test::TestRequest::get().uri(&format!("/images/{first}"))).await;
+    assert_eq!(res.headers().get("content-type").unwrap(), "image/png");
+    assert_eq!(test::read_body(res).await, PNG);
+    for page in ["", "/edit", "/print"] {
+        assert!(body(send(&app, test::TestRequest::get().uri(&format!("/en/character/{}{page}", hero.slug))).await).await.contains(&format!("/images/{first}")), "{page}");
+    }
+    assert!(body(send(&app, test::TestRequest::get().uri("/en/heroes?page=0")).await).await.contains(&format!("/images/{first}")));
+
+    // Saving the details keeps it; replacing it removes the old file.
+    send(&app, test::TestRequest::post().uri(&format!("/en/character/{}", hero.slug)).set_form(details(&hero.data.name, "2"))).await;
+    assert_eq!(image().as_deref(), Some(first.as_str()));
+    send(&app, upload(JPEG)).await;
+    let second = image().unwrap();
+    assert!(second.ends_with(".jpg") && !images.join(&first).exists());
+
+    // Duplicates and imports get their own copy; the export carries it.
+    let res = send(&app, test::TestRequest::post().uri(&format!("/en/character/{}/duplicate", hero.slug))).await;
+    let copy = Character::get_by_slug(&slug_in(location(&res))).unwrap();
+    assert!(copy.image.as_ref().is_some_and(|i| *i != second && images.join(i).exists()));
+    let file = test::read_body(send(&app, test::TestRequest::get().uri(&format!("/en/character/{}/export", hero.slug))).await).await;
+    let imported = slug_in(&body(send(&app, test::TestRequest::post().uri("/en/characters/import").set_payload(file)).await).await);
+    let imported = Character::get_by_slug(&imported).unwrap().image.unwrap();
+    assert_eq!(std::fs::read(images.join(imported)).unwrap(), JPEG);
+
+    // Removing it, or deleting the character, removes the file.
+    send(&app, test::TestRequest::post().uri(&format!("/en/character/{}/image/delete", hero.slug))).await;
+    assert!(image().is_none() && !images.join(&second).exists());
+    let copy_image = copy.image.unwrap();
+    Character::delete(copy.id).unwrap();
+    assert!(!images.join(copy_image).exists());
+
+    // Nothing outside the images folder is served.
+    for name in ["..%2Fcharacters.json", "x.png", "0123456789abcdef0123456789abcdef.svg"] {
+        assert_eq!(location(&send(&app, test::TestRequest::get().uri(&format!("/images/{name}"))).await), "/en/not_found", "{name}");
+    }
 }
 
 #[actix_web::test]
@@ -276,6 +335,12 @@ async fn power_bonuses_and_limitations_change_cost() {
     send(&app, post(&format!("{rows}&action=remove_modifier:0"))).await;
     assert_eq!(modifiers().len(), 1);
 
+    // A miscellaneous limitation may also lower the Base Cost, with a note: 15 - 10 + FC 2 (8).
+    send(&app, post("aps=5&mod_name=Miscellaneous+Limitation&mod_level=&mod_value=1&mod_base=10&mod_note=Only+at+night")).await;
+    assert_eq!(modifiers()[0], Pick { name: "Miscellaneous Limitation".into(), value: Some(-1), base_cost: Some(-10), note: "Only at night".into(), ..Default::default() });
+    assert_eq!(cost(), 5 + 8);
+    let sheet = body(send(&app, test::TestRequest::get().uri(&format!("/en/character/{}", hero.slug))).await).await;
+    assert!(sheet.contains("Miscellaneous Limitation (1, BC 10: Only at night)"), "the stat block explains it");
     assert_eq!(send(&app, post("aps=5&action=add_modifier&new_modifier=Kryptonite")).await.status(), StatusCode::BAD_REQUEST);
     assert_eq!(send(&app, post("aps=5&mod_name=Miscellaneous+Bonus&mod_level=&mod_value=50")).await.status(), StatusCode::BAD_REQUEST);
     assert_eq!(modifiers().len(), 1);

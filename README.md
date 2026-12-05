@@ -18,7 +18,9 @@ built in, and characters are saved as files on your computer.
 - **Gadget designer** — gadgets and Omni-Gadgets with attributes (italic or not), powers,
   skills, AV/EV/Range, Ammo, drawbacks, Reliability and Hardened Defenses, each priced live.
 - **Bonuses and limitations** on powers and on gadget attributes and powers, with levels
-  (e.g. Power Burnout) and sized miscellaneous modifiers, each showing its Factor Cost change.
+  (e.g. Power Burnout), each showing its Factor Cost change. **Miscellaneous** bonuses and
+  limitations cover rules the catalog can't: give them a Factor Cost change, a Base Cost
+  change, or both, and a description that appears in the stat block.
 - **Rules built in** — the full Appendix D catalog (168 powers, 14 skills, advantages,
   drawbacks, bonuses and limitations), linking, Factor Cost modifiers, gadget Reliability,
   Omni-Gadgets and Initiative.
@@ -38,8 +40,11 @@ built in, and characters are saved as files on your computer.
 - **Hero gallery** — the home page shows heroes as cards (image, name, alter ego and
   Hero Points), newest first, loading 36 more as you scroll. A character without an image
   shows a shadowy figure — slight or muscular, male or female — chosen at creation.
-- **Export, import and duplicate** — export a character as a JSON file to back it up or share
-  it; importing one adds it as a new character; duplicating copies one to start a variant.
+- **Character images** — upload a PNG, JPEG, GIF or WebP portrait for the gallery, sheet and
+  printed sheet.
+- **Export, import and duplicate** — export a character as a single JSON file, image included,
+  to back it up or share it; importing one adds it as a new character; duplicating copies one
+  to start a variant.
 - **Search** by name, alter ego, or any power, skill, advantage or drawback.
 - **English and French**, **light and dark** themes, **metric or imperial** units.
 
@@ -65,7 +70,8 @@ Each character is one JSON file, named after it, in:
 | macOS | `~/Library/Application Support/DC-Heroes-Character-Generator/characters` |
 | Linux | `~/.local/share/dcheroescharactergenerator/characters` |
 
-Back up or sync that folder to keep them safe. Each file is written whole and then swapped in,
+Uploaded images are kept in an `images` folder inside it. Back up or sync that folder to keep
+them safe. Each file is written whole and then swapped in,
 so a crash never leaves half a file. To add someone else's character, use **Import** on the
 Characters page: it is added as a new character and never replaces one. A file copied
 straight into the folder is read the next time the app starts.
@@ -161,8 +167,9 @@ Where the rulebook is ambiguous or inconsistent, the app follows these choices:
 - **Initiative** — DEX + INT + INFL, +2 for Lightning Reflexes, +2 for Martial Artist, plus
   Superspeed APs.
 - **Gadgets** — powers and skills on gadgets cannot be linked; Omni-Gadgets include Reliability.
-- **Miscellaneous bonuses and limitations** — you enter their size (up to 10); limitations
-  subtract it from the Factor Cost, bonuses add it. Skills take no bonuses or limitations.
+- **Miscellaneous bonuses and limitations** — you enter a Factor Cost change (up to 10) and
+  optionally a Base Cost change (up to 250); limitations subtract them, bonuses add them. The
+  Base Cost does not drop below 0. Skills take no bonuses or limitations.
 - **Hero Points for play** — if not set, the stat block shows Hero Points left after design.
 - **Current Condition** — each of BODY, MIND and SPIRIT starts at its APs and drops with damage;
   at 0 or below the character is down (Unconscious for BODY), and at minus the APs or below it is

@@ -137,7 +137,7 @@ mod tests {
             ..Default::default()
         });
         CharacterSheet {
-            character: Character { id, slug: "shadow_lass".into(), data, created_at: now, updated_at: now, damage: Default::default() },
+            character: Character { id, slug: "shadow_lass".into(), data, created_at: now, updated_at: now, damage: Default::default(), image: None },
             traits: vec![
                 t(TraitKind::Power, "Ultra Vision", 10, None, ""),
                 t(TraitKind::Power, "Darkness", 15, None, ""),
@@ -192,7 +192,7 @@ mod tests {
         let block = sheet.stat_block();
         assert_eq!(block.skills, ["Weaponry (Firearms, Melee Weapons): 4"]);
         let mut sheet = shadow_lass();
-        sheet.traits[1].data.modifiers = vec![Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None }];
+        sheet.traits[1].data.modifiers = vec![Pick { name: "Power Burnout".into(), level: Some("Serious".into()), value: None, ..Default::default() }];
         assert_eq!(sheet.stat_block().powers[0], "Darkness: 15 (Limitation: Power Burnout (Serious))");
         assert_eq!(block.powers, ["Energy Blast: 5*"]);
         assert!(block.any_linked);

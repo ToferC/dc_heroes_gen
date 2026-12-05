@@ -179,8 +179,8 @@ fn standard_cost(g: &Gadget, warnings: &mut Vec<String>) -> i32 {
             + reliability
             + if a.italic { ITALIC_FACTOR_COST } else { 0 }
             + if g.hardened && a.attribute == Attribute::Body { HARDENED_FACTOR_COST } else { 0 };
-        let fc = fc.saturating_add(modifier_total(&a.modifiers, warnings));
-        cost = cost.saturating_add(purchase(0, fc, a.aps));
+        let modifiers = modifier_total(&a.modifiers, warnings);
+        cost = cost.saturating_add(purchase(modifiers.base_cost(0), fc.saturating_add(modifiers.factor_cost), a.aps));
     }
     for ability in &g.abilities {
         match ability_cost(ability, None, reliability, warnings) {
@@ -257,14 +257,14 @@ mod tests {
     fn costs_giant_robot_example() {
         use Attribute::*;
         let bomb = Ability {
-            modifiers: vec![Pick { name: "Miscellaneous Limitation".into(), level: None, value: Some(-2) }],
+            modifiers: vec![Pick { name: "Miscellaneous Limitation".into(), level: None, value: Some(-2), ..Default::default() }],
             ..power("Bomb", 20)
         };
         let robot = Gadget {
             name: "Giant Robot".into(), reliability: 5, taken_away: false,
             attributes: vec![attr(Dex, 10), attr(Str, 20), attr(Body, 15), attr(Int, 5), attr(Will, 5), attr(Mind, 5)],
             abilities: vec![bomb, power("Skin Armor", 5)],
-            drawbacks: vec![Pick { name: "Miscellaneous Drawback".into(), level: Some("Serious".into()), value: None }],
+            drawbacks: vec![Pick { name: "Miscellaneous Drawback".into(), level: Some("Serious".into()), value: None, ..Default::default() }],
             ..Default::default()
         };
         // 973 − 25 = 948, ÷ 2.
@@ -343,7 +343,7 @@ mod tests {
         });
         assert_eq!(bracers.summary(), "Wrist Bracers [Body: 10]");
         let bomb = Ability {
-            modifiers: vec![Pick { name: "Miscellaneous Limitation".into(), level: None, value: Some(-2) }],
+            modifiers: vec![Pick { name: "Miscellaneous Limitation".into(), level: None, value: Some(-2), ..Default::default() }],
             ..power("Bomb", 20)
         };
         let robot = GadgetDesign::Standard(Gadget {

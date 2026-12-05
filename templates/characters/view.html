@@ -137,7 +137,7 @@
         {% if b.any_linked %}<p class="linked-note mt-2 mb-0">* {{ fluent(key="linked", lang=lang) }}</p>{% endif %}
     </section>
     <figure class="portrait figure-art figure-{{ character.figure }}">
-        {% if character.image_url %}<img src="{{ character.image_url }}" alt="{{ character.name }}" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
+        {% if character.image %}<img src="/images/{{ character.image }}" alt="{{ character.name }}" onerror="this.remove()">{% endif %}
     </figure>
     </div>
 

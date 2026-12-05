@@ -78,6 +78,11 @@ impl Store {
     }
 }
 
+/// The characters folder.
+pub fn dir() -> Result<PathBuf, CustomError> {
+    Ok(store()?.dir.clone())
+}
+
 /// Every character.
 pub fn all() -> Result<Vec<CharacterSheet>, CustomError> {
     Ok(store()?.lock().values().cloned().collect())

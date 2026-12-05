@@ -4,9 +4,12 @@ use crate::handlers::*;
 
 pub fn configure_services(config: &mut web::ServiceConfig) {
     config
+        // Uploads and imports may carry an image.
+        .app_data(web::PayloadConfig::new(2 * crate::images::MAX_BYTES))
         // Before "/{lang}", which would otherwise match these.
         .service(crate::graphql::graphql)
         .service(crate::graphql::graphiql)
+        .service(image)
         // base
         .service(index)
         .service(heroes)
@@ -23,6 +26,8 @@ pub fn configure_services(config: &mut web::ServiceConfig) {
         .service(create_character)
         .service(print_character)
         .service(export_character)
+        .service(upload_image)
+        .service(remove_image)
         .service(edit_character)
         .service(view_character)
         .service(duplicate_character)

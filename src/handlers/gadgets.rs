@@ -67,7 +67,7 @@ pub struct GadgetForm {
     new_ability: String,
     #[serde(default)]
     new_drawback: String,
-    /// Bonus and limitation rows: owner (`attr:<row>` or `ab:<row>`), name, level, size.
+    /// Bonus and limitation rows: owner (`attr:<row>` or `ab:<row>`), name, level, sizes, note.
     #[serde(default)]
     mod_owner: Vec<String>,
     #[serde(default)]
@@ -76,6 +76,10 @@ pub struct GadgetForm {
     mod_level: Vec<String>,
     #[serde(default)]
     mod_value: Vec<String>,
+    #[serde(default)]
+    mod_base: Vec<String>,
+    #[serde(default)]
+    mod_note: Vec<String>,
     /// For `add_modifier`: the row it goes on and its name.
     #[serde(default)]
     new_modifier_owner: String,
@@ -131,7 +135,9 @@ pub fn apply(form: GadgetForm, stored: &GadgetDesign) -> Result<GadgetDesign, Cu
         GadgetDesign::Standard(g) => {
             // Bonuses and limitations, edited first so they then move with their rows.
             let mut modifiers: Vec<(String, Pick)> = form.mod_owner.iter().cloned()
-                .zip(modifiers::parse_rows(&form.mod_name, &form.mod_level, &form.mod_value)?)
+                .zip(modifiers::parse_rows(modifiers::Columns {
+                    names: &form.mod_name, levels: &form.mod_level, values: &form.mod_value, bases: &form.mod_base, notes: &form.mod_note,
+                })?)
                 .collect();
             if let Some(i) = modifiers::removed_row(action).filter(|i| *i < modifiers.len()) {
                 modifiers.remove(i);
@@ -165,6 +171,7 @@ pub fn apply(form: GadgetForm, stored: &GadgetDesign) -> Result<GadgetDesign, Cu
                     level: form.dr_level.get(i).filter(|l| !l.is_empty()).cloned(),
                     value: optional_number("Value", form.dr_value.get(i).map_or("", String::as_str))?
                         .map(|v| i32::try_from(v).unwrap_or(i32::MAX)),
+                    ..Default::default()
                 }))
                 .collect::<Result<Vec<_>, CustomError>>()?;
 
@@ -180,7 +187,7 @@ pub fn apply(form: GadgetForm, stored: &GadgetDesign) -> Result<GadgetDesign, Cu
                 "add_drawback" => {
                     let def = catalog::drawback(&form.new_drawback)
                         .ok_or_else(|| bad_request(format!("Not a drawback: {}", form.new_drawback.trim())))?;
-                    drawbacks.push(Pick { name: def.name.to_owned(), level: None, value: None });
+                    drawbacks.push(Pick { name: def.name.to_owned(), level: None, value: None, ..Default::default() });
                 }
                 _ => {}
             }

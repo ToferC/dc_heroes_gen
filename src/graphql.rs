@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::errors::CustomError;
 use crate::handlers::characters::{catalog_name, new_trait};
-use crate::handlers::modifiers::to_pick;
+use crate::handlers::modifiers::{to_pick, MiscFields};
 use crate::models::{
     Character, CharacterData, CharacterGadget, CharacterSheet, Figure, Trait, TraitData, TraitKind,
     MAX_DAMAGE, MAX_HERO_POINTS,
@@ -202,6 +202,10 @@ struct Modifier {
     level: Option<String>,
     /// Factor Cost change for a miscellaneous bonus (positive) or limitation (negative).
     value: Option<i32>,
+    /// Base Cost change for a miscellaneous bonus (positive) or limitation (negative).
+    base_cost: Option<i32>,
+    /// What a miscellaneous bonus or limitation is, and why it costs what it does.
+    note: String,
 }
 
 struct TraitObject(Trait, cost::Attributes);
@@ -242,7 +246,7 @@ impl TraitObject {
     }
     async fn modifiers(&self) -> Vec<Modifier> {
         self.0.data.modifiers.iter()
-            .map(|m| Modifier { name: m.name.clone(), level: m.level.clone(), value: m.value })
+            .map(|m| Modifier { name: m.name.clone(), level: m.level.clone(), value: m.value, base_cost: m.base_cost, note: m.note.clone() })
             .collect()
     }
     /// Hero Points for this trait (negative for drawbacks), if complete.
@@ -322,8 +326,9 @@ impl CharacterObject {
     async fn personality(&self) -> &str {
         &self.0.character.data.personality
     }
-    async fn image_url(&self) -> Option<&str> {
-        self.0.character.data.image_url.as_deref()
+    /// The uploaded image's address on this server, if there is one.
+    async fn image_url(&self) -> Option<String> {
+        self.0.character.image.as_ref().map(|name| format!("/images/{name}"))
     }
     /// The default art shown when there is no image.
     async fn figure(&self) -> Figure {
@@ -608,7 +613,6 @@ struct CharacterInput {
     background: Option<String>,
     description: Option<String>,
     personality: Option<String>,
-    image_url: Option<String>,
     figure: Option<Figure>,
     budget: Option<i32>,
     wealth: Option<i32>,
@@ -619,8 +623,12 @@ struct CharacterInput {
 struct ModifierInput {
     name: String,
     level: Option<String>,
-    /// For miscellaneous bonuses and limitations: how much they change the Factor Cost (1-10).
+    /// For miscellaneous bonuses and limitations: how much they change the Factor Cost (0-10).
     size: Option<i32>,
+    /// For miscellaneous bonuses and limitations: how much they change the Base Cost (0-250).
+    base_size: Option<i32>,
+    /// For miscellaneous bonuses and limitations: what they are, and why they cost what they do.
+    note: Option<String>,
 }
 
 /// Fields to change; omitted fields keep their values.
@@ -649,9 +657,6 @@ fn apply_character(data: &mut CharacterData, input: CharacterInput) {
     set(&mut data.background, input.background);
     set(&mut data.description, input.description);
     set(&mut data.personality, input.personality);
-    if let Some(url) = input.image_url {
-        data.image_url = Some(url);
-    }
     data.figure = input.figure.unwrap_or(data.figure);
     data.budget = input.budget.unwrap_or(data.budget);
     data.wealth = input.wealth.unwrap_or(data.wealth);
@@ -687,7 +692,7 @@ impl MutationRoot {
         let character = character(&slug)?;
         let mut data = character.data.clone();
         apply_character(&mut data, input);
-        Character::update(character.id, &data.normalized()).or_gql()?;
+        Character::update(character.id, &data).or_gql()?;
         sheet(&slug)
     }
 
@@ -728,7 +733,7 @@ impl MutationRoot {
             if data.kind != TraitKind::Power {
                 return Err(gql(CustomError::new(400, "Bonuses and Limitations apply only to Powers".to_owned())));
             }
-            data.modifiers = modifiers.into_iter().map(|m| to_pick(&m.name, m.level, m.size)).collect::<std::result::Result<_, _>>().or_gql()?;
+            data.modifiers = modifiers.into_iter().map(|m| to_pick(&m.name, MiscFields { level: m.level, size: m.size, base: m.base_size, note: m.note })).collect::<std::result::Result<_, _>>().or_gql()?;
         }
         Trait::update(id, &data).or_gql()?;
         owner_sheet(t.character_id)

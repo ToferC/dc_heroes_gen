@@ -807,6 +807,7 @@ dependencies = [
  "actix-web-static-files",
  "async-graphql",
  "async-graphql-actix-web",
+ "base64",
  "chrono",
  "directories",
  "env_logger",

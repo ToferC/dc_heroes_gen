@@ -1,6 +1,7 @@
 pub mod errors;
 pub mod graphql;
 pub mod handlers;
+pub mod images;
 pub mod models;
 pub mod rules;
 pub mod store;
